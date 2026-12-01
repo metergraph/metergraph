@@ -233,7 +233,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-11-26"
+    assert registry.version == "2026-11-30"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -334,7 +334,7 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 90
+    assert len(registry.routes_for_execution_profile("default")) == 91
     assert len(registry.routes_for_execution_profile("bedrock")) == 8
 
 
@@ -773,9 +773,10 @@ def test_direct_only_routes_need_their_provider_credential(
     assert registry.offer_groups[offer_group].credential == credential
     assert route in registry.candidates(offer_group)
     assert route in registry.reachable_candidates({credential})
-    # No gateway route is registered for these models, so the gateway key and
-    # the other direct credentials never reach them.
-    assert [r.key for r in registry.model(canonical_id).routes] == [route_key]
+    expected_routes = [route_key]
+    if canonical_id == "openai/gpt-6.1-terra":
+        expected_routes.insert(0, "default:openai/gpt-6.1-terra")
+    assert [item.key for item in registry.model(canonical_id).routes] == expected_routes
     others = {"AI_GATEWAY_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
               "FIREWORKS_API_KEY", "MOONSHOT_API_KEY", "MISTRAL_API_KEY"} - {credential}
     assert route not in registry.reachable_candidates(others)
@@ -1016,6 +1017,17 @@ def test_muse_ember_gateway_route_and_price():
     assert resolved.canonical_model == "meta/muse-ember-1.0"
     assert resolved.price.input_per_mtok == Decimal("0.10")
     assert resolved.price.output_per_mtok == Decimal("0.50")
+
+
+def test_terra_gateway_route_is_offered_for_analysis():
+    registry = load_model_registry()
+    route = registry.route("default:openai/gpt-6.1-terra")
+    assert route in registry.candidates("gateway")
+    assert route.canonical_id == "openai/gpt-6.1-terra"
+    assert load_catalog().snapshot.resolve_price(
+        model=route.model_id, channel=route.pricing_channel,
+        at=datetime(2026, 11, 30, tzinfo=timezone.utc),
+    ) is not None
 
 
 def test_inkling_tinker_route_and_price():
