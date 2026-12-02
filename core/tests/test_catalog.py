@@ -218,9 +218,11 @@ def test_current_catalog_prices_more_than_one_thousand_provider_model_pairs():
         == "priced"
     }
 
-    # Includes claude-3-5-haiku-20241022 at its last known price, and the six
-    # gateway spellings of typesafe-ai/jev-1.13.0 added with its later rows.
-    assert len(pairs) == 1181
+    # Includes claude-3-5-haiku-20241022 at its last known price, the six
+    # gateway spellings of typesafe-ai/jev-1.13.0 added with its later rows,
+    # Claude 3.5 Haiku's two Bedrock ids, and four spellings of each of the
+    # three OpenAI embedding models.
+    assert len(pairs) == 1195
     assert sum(provider == "vercel" for provider, _ in pairs) == 192
     assert sum(provider == "openrouter" for provider, _ in pairs) == 212
 
@@ -1946,8 +1948,6 @@ def test_bedrock_global_prefix_never_reaches_a_geo_price():
         ("anthropic", "global.anthropic.claude-haiku-4-5-20251001-v1:0"),
         ("litellm", "anthropic.claude-sonnet-4-6-v1:0"),
         ("openai", "gpt-4o-v1:0"),
-        # Geographic prefixes are never stripped to the bare in-region id.
-        ("bedrock", "apac.anthropic.claude-opus-5-v1:0"),
         # Only a trailing `-vN` or `-vN:M` is a version suffix.
         ("bedrock", "anthropic.claude-opus-5-v1:0:200k"),
         ("bedrock", "anthropic.claude-opus-5-v1.0"),
@@ -1965,6 +1965,241 @@ def test_bedrock_normalization_does_not_widen_matching(provider, model):
     )
     assert result.status == "unpriced"
     assert result.reasons == ("unknown_model",)
+
+
+def _geo_catalog(*models):
+    """A Bedrock catalog where each model is (canonical, aliases, prices), an
+    alias being (id, channel) and a price (channel, input rate)."""
+    document = {
+        "version": "test",
+        "currency": "USD",
+        "pricing_verified_at": "2026-09-01",
+        "models": [
+            {
+                "canonical_id": canonical,
+                "publisher": "acme",
+                "aliases": [
+                    {"provider": "bedrock", "alias": alias, "channel": channel}
+                    for alias, channel in aliases
+                ],
+                "prices": [
+                    {
+                        "channel": channel,
+                        "region": "global",
+                        "effective_from": "2026-01-01",
+                        "input_per_mtok": rate,
+                        "output_per_mtok": rate,
+                        "source_url": "https://example.test",
+                    }
+                    for channel, rate in prices
+                ],
+            }
+            for canonical, aliases, prices in models
+        ],
+    }
+    _, aliases, prices = parse_catalog(document)
+    return CatalogSnapshot(aliases, prices, region="global")
+
+
+_GEO_MODEL = (
+    "acme/model",
+    [("acme.model", "aws-bedrock"), ("us.acme.model", "aws-bedrock-geo")],
+    [("aws-bedrock", 1), ("aws-bedrock-geo", "1.1")],
+)
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["eu.acme.model", "apac.acme.model-v1:0", "jp.acme.model-v2", "au.acme.model"],
+)
+def test_bedrock_geo_profile_with_no_alias_prices_on_the_geo_channel(model):
+    snapshot = _geo_catalog(_GEO_MODEL)
+    at = _at("2026-09-20")
+    result = snapshot.cost(
+        provider="bedrock", model=model, at=at, input_tokens=1_000_000, output_tokens=0
+    )
+    assert result.status == "priced"
+    assert result.canonical_model == "acme/model"
+    assert result.price.pricing_channel == "aws-bedrock-geo"
+    assert result.cost_usd == Decimal("1.1")
+    resolved = snapshot.resolve_price(model=model, channel="aws-bedrock-geo", at=at)
+    assert resolved is not None and resolved.price.input_per_mtok == Decimal("1.1")
+    # The in-region channel never takes a geographic id.
+    assert snapshot.resolve_price(model=model, channel="aws-bedrock", at=at) is None
+
+
+def test_bedrock_geo_profile_never_falls_back_to_the_in_region_price():
+    # A model the catalog prices in-region only: a geographic profile of it
+    # has no geo rate to bill at, so it stays unpriced.
+    snapshot = _geo_catalog(
+        ("acme/model", [("acme.model", "aws-bedrock")], [("aws-bedrock", 1)])
+    )
+    at = _at("2026-09-20")
+    result = snapshot.cost(
+        provider="bedrock", model="us.acme.model-v1:0", at=at,
+        input_tokens=1, output_tokens=1,
+    )
+    assert result.status == "unpriced"
+    assert result.reasons == ("unknown_model",)
+    assert snapshot.resolve_price(
+        model="us.acme.model", channel="aws-bedrock-geo", at=at
+    ) is None
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        # GovCloud bills at its own rates: only an alias naming it prices it.
+        "us-gov.acme.model",
+        # Not a profile prefix, and not a model behind one.
+        "mx.acme.model",
+        "eu.acme.other",
+        "eu.",
+    ],
+)
+def test_bedrock_geo_fallback_does_not_widen_matching(model):
+    snapshot = _geo_catalog(_GEO_MODEL)
+    result = snapshot.cost(
+        provider="bedrock", model=model, at=_at("2026-09-20"),
+        input_tokens=1, output_tokens=1,
+    )
+    assert result.status == "unpriced"
+
+
+def test_bedrock_geo_fallback_is_bedrock_only():
+    snapshot = _geo_catalog(_GEO_MODEL)
+    assert snapshot.cost(
+        provider="anthropic", model="eu.acme.model", at=_at("2026-09-20"),
+        input_tokens=1, output_tokens=1,
+    ).status == "unpriced"
+
+
+def test_bedrock_geo_fallback_refuses_a_bare_id_naming_two_models():
+    # Another provider's alias can name the same bare id on the geo channel.
+    _, aliases, prices = parse_catalog({
+        "version": "test",
+        "currency": "USD",
+        "pricing_verified_at": "2026-09-01",
+        "models": [
+            {
+                "canonical_id": "acme/model",
+                "publisher": "acme",
+                "aliases": [
+                    {"provider": "bedrock", "alias": "acme.model", "channel": "aws-bedrock"},
+                    {"provider": "bedrock", "alias": "us.acme.model", "channel": "aws-bedrock-geo"},
+                ],
+                "prices": [],
+            },
+            {
+                "canonical_id": "acme/model-next",
+                "publisher": "acme",
+                "aliases": [
+                    {"provider": "litellm", "alias": "acme.model", "channel": "aws-bedrock-geo"},
+                ],
+                "prices": [],
+            },
+        ],
+    })
+    snapshot = CatalogSnapshot(aliases, prices, region="global")
+    at = _at("2026-09-20")
+    # Without prices a resolved model reads no_effective_price; a refused
+    # one never got a model at all.
+    assert snapshot.cost(
+        provider="bedrock", model="us.acme.model", at=at, input_tokens=1, output_tokens=1,
+    ).reasons == ("no_effective_price",)
+    assert snapshot.cost(
+        provider="bedrock", model="eu.acme.model", at=at, input_tokens=1, output_tokens=1,
+    ).reasons == ("unknown_model",)
+
+
+def test_bedrock_geo_exact_alias_wins_over_the_fallback():
+    snapshot = _geo_catalog(
+        _GEO_MODEL,
+        ("acme/eu-model", [("eu.acme.model", "aws-bedrock-geo")], [("aws-bedrock-geo", 3)]),
+    )
+    assert snapshot.cost(
+        provider="bedrock", model="eu.acme.model", at=_at("2026-09-20"),
+        input_tokens=1, output_tokens=1,
+    ).canonical_model == "acme/eu-model"
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "us.anthropic.claude-3-5-haiku-20241022-v1:0",
+        "eu.anthropic.claude-3-5-haiku-20241022-v1:0",
+        "apac.anthropic.claude-3-5-haiku-20241022-v1:0",
+    ],
+)
+def test_claude_3_5_haiku_geo_profiles_price_on_bedrock_geo(model):
+    result = SNAPSHOT.cost(
+        provider="bedrock",
+        model=model,
+        at=_at("2026-11-30"),
+        input_tokens=1_000_000,
+        output_tokens=1_000_000,
+    )
+    assert result.status == "priced"
+    assert result.canonical_model == "anthropic/claude-haiku-3.5"
+    assert result.price_id == "anthropic/claude-haiku-3.5:aws-bedrock-geo:global:2024-12-03"
+    # Cross-region inference bills at the source Region's rate: $0.80 + $4.00.
+    assert result.cost_usd == Decimal("4.80")
+
+
+def test_claude_3_5_haiku_on_bedrock_keeps_its_launch_rate_history():
+    def cost(model, day):
+        return SNAPSHOT.cost(
+            provider="bedrock", model=model, at=_at(day),
+            input_tokens=1_000_000, output_tokens=1_000_000,
+        )
+
+    launch = cost("anthropic.claude-3-5-haiku-20241022-v1:0", "2024-11-20")
+    assert launch.price.pricing_channel == "aws-bedrock"
+    assert launch.cost_usd == Decimal("6.00")
+    assert cost("us.anthropic.claude-3-5-haiku-20241022-v1:0", "2024-11-20").cost_usd == Decimal("6.00")
+    assert cost("anthropic.claude-3-5-haiku-20241022-v1:0", "2025-03-01").cost_usd == Decimal("4.80")
+    assert cost("anthropic.claude-3-5-haiku-20241022-v1:0", "2024-10-01").status == "unpriced"
+
+
+def test_bedrock_geo_profile_of_a_catalog_model_takes_its_geo_rate():
+    # Claude Opus 5 lists a US profile only; other geographies resolve to the
+    # same geo row instead of the in-region one.
+    geo = SNAPSHOT.cost(
+        provider="bedrock", model="apac.anthropic.claude-opus-5-v1:0", at=_at("2026-09-20"),
+        input_tokens=1_000, output_tokens=1_000,
+    )
+    assert geo.price_id == "anthropic/claude-opus-5:aws-bedrock-geo:global:2026-07-24"
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "rate"),
+    [
+        ("openai", "text-embedding-3-small", "0.02"),
+        ("openai", "openai/text-embedding-3-small", "0.02"),
+        ("litellm", "text-embedding-3-small", "0.02"),
+        ("", "text-embedding-3-small", "0.02"),
+        ("openai", "text-embedding-3-large", "0.13"),
+        ("openai", "text-embedding-ada-002", "0.10"),
+    ],
+)
+def test_openai_embeddings_price_input_only(provider, model, rate):
+    result = SNAPSHOT.cost(
+        provider=provider,
+        model=model,
+        at=_at("2026-11-30"),
+        input_tokens=1_000_000,
+        output_tokens=None,
+    )
+    assert result.status == "priced"
+    assert result.price.pricing_channel == "openai-api"
+    assert result.cost_usd == Decimal(rate)
+    # Embeddings write no output, which a zero output rate does not miss.
+    assert result.reasons == ()
+    deployment = SNAPSHOT.price_deployment(
+        model=model.removeprefix("openai/"), channel="openai-api", at=_at("2026-11-30"),
+        input_tokens=1_000_000, output_tokens=0,
+    )
+    assert deployment.cost_usd == Decimal(rate)
 
 
 @pytest.mark.parametrize(

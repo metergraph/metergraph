@@ -95,13 +95,22 @@ _INPUT_INCLUDES_CACHE_READ_PAIRS = frozenset({
 
 # Bedrock ids carry a model-version suffix (`anthropic.claude-sonnet-5-v1:0`)
 # and may name the global inference profile (`global.`). Both are fallbacks
-# tried only after an exact match fails, and only on Bedrock. Geographic
-# profile prefixes (`us.`, `eu.`, ...) are never stripped: they bill on
-# aws-bedrock-geo, and the bare id would price them at the lower rate.
+# tried only after an exact match fails, and only on Bedrock. A geographic
+# profile prefix (`us.`, `eu.`, `apac.`, ...) is never stripped to price the
+# bare id: a geographic profile bills on aws-bedrock-geo, and the bare id
+# would price it at the in-region rate. When no alias names a geographic id,
+# the prefix only identifies the model: the call is priced on aws-bedrock-geo
+# through that model's own geo aliases, or stays unpriced.
 _BEDROCK_CHANNEL = "aws-bedrock"
-_BEDROCK_CHANNELS = frozenset({_BEDROCK_CHANNEL, "aws-bedrock-geo"})
+_BEDROCK_GEO_CHANNEL = "aws-bedrock-geo"
+_BEDROCK_CHANNELS = frozenset({_BEDROCK_CHANNEL, _BEDROCK_GEO_CHANNEL})
 _BEDROCK_VERSION_SUFFIX = re.compile(r"-v\d+(?::\d+)?$")
 _BEDROCK_GLOBAL_PREFIX = "global."
+# Geographic inference-profile prefixes billed at the standard geo rate.
+# `global.` is not one: it bills on aws-bedrock and has its own fallback
+# above. `us-gov.` is left out on purpose: GovCloud bills at its own, higher
+# rates, so such an id resolves only through an alias that names it.
+_BEDROCK_GEO_PREFIXES = frozenset({"us", "eu", "apac", "jp", "au"})
 _GLOBAL_REGION = "global"
 # Reason for a result priced at a price that ended and was not replaced.
 PRICE_ENDED = "price_ended"
@@ -145,6 +154,18 @@ def _bedrock_fallback_ids(model_key: str) -> tuple[tuple[str, bool], ...]:
             if bare:
                 candidates.append((bare, True))
     return tuple(candidates)
+
+
+def _bedrock_geo_bare_ids(model_key: str) -> tuple[str, ...]:
+    """The bare ids a geographic Bedrock profile id names, most specific
+    first, or none when ``model_key`` has no geographic prefix.
+
+    They identify the model only; see :meth:`CatalogSnapshot._bedrock_geo_alias`.
+    """
+    prefix, separator, bare = model_key.partition(".")
+    if not separator or not bare or prefix not in _BEDROCK_GEO_PREFIXES:
+        return ()
+    return tuple(dict.fromkeys((bare, _BEDROCK_VERSION_SUFFIX.sub("", bare))))
 
 
 def counts_cache_read_in_input(
@@ -970,6 +991,35 @@ class CatalogSnapshot:
                 return alias
         return None
 
+    def _bedrock_geo_alias(
+        self, model_key: str, at: datetime, region: str | None = None
+    ) -> Alias | None:
+        """The aws-bedrock-geo alias for a geographic profile id no alias names.
+
+        The bare id behind the prefix names the model; the call is then priced
+        through that model's own aws-bedrock-geo aliases, so it takes their
+        rules and windows and never the in-region price. A bare id that names
+        more than one model, or a model with no geo alias in effect, resolves
+        to nothing.
+        """
+        when = _coerce_datetime(at)
+        for bare in _bedrock_geo_bare_ids(model_key):
+            canonical_ids = {
+                alias.canonical_id
+                for channel in (_BEDROCK_CHANNEL, _BEDROCK_GEO_CHANNEL)
+                for alias in self._deployment_aliases.get((bare, channel), ())
+                if (alias.effective_from is None or alias.effective_from <= when)
+                and (alias.effective_to is None or when < alias.effective_to)
+            }
+            if not canonical_ids:
+                continue
+            if len(canonical_ids) > 1:
+                return None
+            (canonical_id,) = canonical_ids
+            geo = self._deployment_aliases.get((canonical_id, _BEDROCK_GEO_CHANNEL), ())
+            return self._alias_for(geo, when, region)
+        return None
+
     def _price_regions(self, alias: Alias, region: str) -> tuple[str, ...]:
         if not alias.price_region:
             return tuple(dict.fromkeys((region, "*", _GLOBAL_REGION)))
@@ -1073,6 +1123,8 @@ class CatalogSnapshot:
                     alias = None
                 if alias is not None:
                     break
+        if alias is None and channel_key == _BEDROCK_GEO_CHANNEL:
+            alias = self._bedrock_geo_alias(model_key, when, region)
         if alias is None:
             return None
         price, ended = self._price_for(alias, when, region)
@@ -1314,6 +1366,8 @@ class CatalogSnapshot:
                     continue
                 alias = found
                 break
+        if alias is None and provider_key == "bedrock":
+            alias = self._bedrock_geo_alias(model_key, when)
         if alias is None:
             if alias_known:
                 return CostResult(
