@@ -994,7 +994,8 @@ class CatalogSnapshot:
     def _bedrock_geo_alias(
         self, model_key: str, at: datetime, region: str | None = None
     ) -> Alias | None:
-        """The aws-bedrock-geo alias for a geographic profile id no alias names.
+        """The aws-bedrock-geo alias for a geographic profile id no alias names,
+        in any window or region (callers check that first).
 
         The bare id behind the prefix names the model; the call is then priced
         through that model's own aws-bedrock-geo aliases, so it takes their
@@ -1112,18 +1113,22 @@ class CatalogSnapshot:
         channel_key = str(channel or "").strip().lower()
         when = _coerce_datetime(at)
         candidates = self._deployment_aliases.get((model_key, channel_key), ())
+        alias_known = bool(candidates)
         alias = self._alias_for(candidates, when, region)
         if alias is None and channel_key in _BEDROCK_CHANNELS:
             for candidate, dropped_global in _bedrock_fallback_ids(model_key):
                 if dropped_global and channel_key != _BEDROCK_CHANNEL:
                     continue
                 candidates = self._deployment_aliases.get((candidate, channel_key), ())
+                alias_known = alias_known or bool(candidates)
                 alias = self._alias_for(candidates, when, region)
                 if alias is not None and dropped_global and _crosses_price_region(alias):
                     alias = None
                 if alias is not None:
                     break
-        if alias is None and channel_key == _BEDROCK_GEO_CHANNEL:
+        # An id an alias names keeps that alias's window and region pin: the
+        # geographic fallback is for ids no alias names at all.
+        if alias is None and not alias_known and channel_key == _BEDROCK_GEO_CHANNEL:
             alias = self._bedrock_geo_alias(model_key, when, region)
         if alias is None:
             return None
@@ -1366,7 +1371,7 @@ class CatalogSnapshot:
                     continue
                 alias = found
                 break
-        if alias is None and provider_key == "bedrock":
+        if alias is None and not alias_known and provider_key == "bedrock":
             alias = self._bedrock_geo_alias(model_key, when)
         if alias is None:
             if alias_known:

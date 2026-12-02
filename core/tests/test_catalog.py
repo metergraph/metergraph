@@ -2124,6 +2124,66 @@ def test_bedrock_geo_exact_alias_wins_over_the_fallback():
 
 
 @pytest.mark.parametrize(
+    ("eu_alias", "region"),
+    [
+        # Its window has ended.
+        ({"effective_to": "2026-06-01"}, "global"),
+        # Pinned to a region this snapshot is not in.
+        ({"price_region": "eu-west-1"}, "us-east-1"),
+    ],
+)
+@pytest.mark.parametrize("model", ["eu.acme.model", "eu.acme.model-v1:0"])
+def test_bedrock_geo_fallback_keeps_an_explicit_alias_constraints(eu_alias, region, model):
+    # An id an alias names is held to that alias's window and region pin,
+    # never re-priced through another geographic alias of the same model.
+    _, aliases, prices = parse_catalog({
+        "version": "test",
+        "currency": "USD",
+        "pricing_verified_at": "2026-09-01",
+        "models": [
+            {
+                "canonical_id": "acme/model",
+                "publisher": "acme",
+                "aliases": [
+                    {"provider": "bedrock", "alias": "acme.model", "channel": "aws-bedrock"},
+                    {"provider": "bedrock", "alias": "us.acme.model", "channel": "aws-bedrock-geo"},
+                    {
+                        "provider": "bedrock",
+                        "alias": "eu.acme.model",
+                        "channel": "aws-bedrock-geo",
+                        "effective_from": "2026-01-01",
+                        "source_url": "https://example.test",
+                        **eu_alias,
+                    },
+                ],
+                "prices": [
+                    {
+                        "channel": "aws-bedrock-geo",
+                        "region": "global",
+                        "effective_from": "2026-01-01",
+                        "input_per_mtok": 1,
+                        "output_per_mtok": 1,
+                        "source_url": "https://example.test",
+                    }
+                ],
+            }
+        ],
+    })
+    snapshot = CatalogSnapshot(aliases, prices, region=region)
+    at = _at("2026-09-20")
+    result = snapshot.cost(
+        provider="bedrock", model=model, at=at, input_tokens=1, output_tokens=1
+    )
+    assert result.status == "unpriced"
+    assert result.reasons == ("no_effective_alias",)
+    assert snapshot.resolve_price(model=model, channel="aws-bedrock-geo", at=at) is None
+    # A geographic id no alias names still takes the fallback.
+    assert snapshot.cost(
+        provider="bedrock", model="apac.acme.model", at=at, input_tokens=1, output_tokens=1
+    ).status == "priced"
+
+
+@pytest.mark.parametrize(
     "model",
     [
         "us.anthropic.claude-3-5-haiku-20241022-v1:0",
