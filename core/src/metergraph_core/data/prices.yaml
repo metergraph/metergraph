@@ -1232,6 +1232,53 @@ models:
           varies_by_provider: true
         source_url: https://openrouter.ai/api/v1/models
 
+  - canonical_id: openai/text-embedding-3-small
+    publisher: openai
+    # An embedding model: billed per input token. It writes no output tokens,
+    # which a zero output rate does not need reported.
+    aliases:
+      - {provider: openai, alias: text-embedding-3-small, channel: openai-api}
+      - {provider: openai, alias: openai/text-embedding-3-small, channel: openai-api}
+      - {provider: litellm, alias: text-embedding-3-small, channel: openai-api}
+      - {provider: unknown, alias: text-embedding-3-small, channel: openai-api}
+    prices:
+      - channel: openai-api
+        region: global
+        effective_from: "2024-01-25"
+        input_per_mtok: 0.02
+        output_per_mtok: 0
+        source_url: https://developers.openai.com/api/docs/pricing
+
+  - canonical_id: openai/text-embedding-3-large
+    publisher: openai
+    aliases:
+      - {provider: openai, alias: text-embedding-3-large, channel: openai-api}
+      - {provider: openai, alias: openai/text-embedding-3-large, channel: openai-api}
+      - {provider: litellm, alias: text-embedding-3-large, channel: openai-api}
+      - {provider: unknown, alias: text-embedding-3-large, channel: openai-api}
+    prices:
+      - channel: openai-api
+        region: global
+        effective_from: "2024-01-25"
+        input_per_mtok: 0.13
+        output_per_mtok: 0
+        source_url: https://developers.openai.com/api/docs/pricing
+
+  - canonical_id: openai/text-embedding-ada-002
+    publisher: openai
+    aliases:
+      - {provider: openai, alias: text-embedding-ada-002, channel: openai-api}
+      - {provider: openai, alias: openai/text-embedding-ada-002, channel: openai-api}
+      - {provider: litellm, alias: text-embedding-ada-002, channel: openai-api}
+      - {provider: unknown, alias: text-embedding-ada-002, channel: openai-api}
+    prices:
+      - channel: openai-api
+        region: global
+        effective_from: "2023-06-13"
+        input_per_mtok: 0.10
+        output_per_mtok: 0
+        source_url: https://developers.openai.com/api/docs/pricing
+
   - canonical_id: openai/gpt-4o-mini
     publisher: openai
     family: {id: openai/gpt-mini, display_name: GPT mini}
@@ -6076,6 +6123,10 @@ models:
         rules: {input_includes_cache_read: true, input_includes_cache_write: true}
         source_url: https://www.reddit.com/r/claudexplorers/comments/1vpjoft/on_claude_model_deprecations_retirements/
       - {provider: anthropic, alias: claude-3-5-haiku-20241022, channel: anthropic-api}
+      # Bedrock only ever offered the US geographic profile for this model.
+      # Other `eu.`/`apac.` spellings resolve through core's geo fallback.
+      - {provider: bedrock, alias: anthropic.claude-3-5-haiku-20241022, channel: aws-bedrock}
+      - {provider: bedrock, alias: us.anthropic.claude-3-5-haiku-20241022, channel: aws-bedrock-geo}
       - provider: anthropic
         alias: claude-3-5-haiku-latest
         channel: anthropic-api
@@ -6107,6 +6158,49 @@ models:
         cache_read_per_mtok: 0.08
         cache_write_5m_per_mtok: 1
         source_url: https://vercel.com/ai-gateway/models/claude-haiku-3.5/providers
+      # Bedrock listed $1.00/$5.00 for US East (N. Virginia) and US West
+      # (Oregon) through at least 2024-11-28, and $0.80/$4.00 with prompt
+      # caching from at least 2024-12-05 (archived copies of the source page).
+      # Cross-region (geographic) inference adds no charge: it bills at the
+      # source Region's rate, so the geo rows match the in-region ones.
+      - channel: aws-bedrock
+        region: global
+        effective_from: "2024-11-04"
+        effective_to: "2024-12-03"
+        input_per_mtok: 1.00
+        output_per_mtok: 5.00
+        batch_input_per_mtok: 0.50
+        batch_output_per_mtok: 2.50
+        source_url: https://aws.amazon.com/bedrock/pricing/
+      - channel: aws-bedrock
+        region: global
+        effective_from: "2024-12-03"
+        input_per_mtok: 0.80
+        output_per_mtok: 4.00
+        cache_read_per_mtok: 0.08
+        cache_write_5m_per_mtok: 1.00
+        batch_input_per_mtok: 0.50
+        batch_output_per_mtok: 2.50
+        source_url: https://aws.amazon.com/bedrock/pricing/
+      - channel: aws-bedrock-geo
+        region: global
+        effective_from: "2024-11-04"
+        effective_to: "2024-12-03"
+        input_per_mtok: 1.00
+        output_per_mtok: 5.00
+        batch_input_per_mtok: 0.50
+        batch_output_per_mtok: 2.50
+        source_url: https://aws.amazon.com/bedrock/pricing/
+      - channel: aws-bedrock-geo
+        region: global
+        effective_from: "2024-12-03"
+        input_per_mtok: 0.80
+        output_per_mtok: 4.00
+        cache_read_per_mtok: 0.08
+        cache_write_5m_per_mtok: 1.00
+        batch_input_per_mtok: 0.50
+        batch_output_per_mtok: 2.50
+        source_url: https://aws.amazon.com/bedrock/pricing/
   - canonical_id: anthropic/claude-mythos-5.2
     publisher: anthropic
     family: {id: anthropic/claude-mythos, display_name: Claude Mythos}
