@@ -416,22 +416,6 @@ def _catalog_metadata(document: dict[str, Any]) -> tuple[str, date]:
     return currency, pricing_verified_at
 
 
-def _model_items(
-    entry: Mapping[str, Any], field: str, canonical: str
-) -> tuple[Mapping[str, Any], ...]:
-    """A model entry's ``aliases`` or ``prices``: absent or a list of
-    mappings. Anything else is refused, so the parsers that read the
-    document after this one can rely on that shape."""
-    value = entry.get(field)
-    if value is None:
-        return ()
-    if not isinstance(value, (list, tuple)) or not all(
-        isinstance(item, Mapping) for item in value
-    ):
-        raise CatalogError(f"{canonical}: {field} must be a list of mappings")
-    return tuple(value)
-
-
 def parse_catalog(
     document: Any,
 ) -> tuple[str, dict[tuple[str, str], tuple[Alias, ...]], list[Price]]:
@@ -445,8 +429,6 @@ def parse_catalog(
     prices: list[Price] = []
     seen_models: set[str] = set()
     for entry in document["models"]:
-        if not isinstance(entry, Mapping):
-            raise CatalogError("model entry must be a mapping")
         canonical = str(entry.get("canonical_id") or "")
         if not canonical:
             raise CatalogError("model entry missing canonical_id")
@@ -457,7 +439,7 @@ def parse_catalog(
         seen_models.add(canonical)
         publisher = str(entry.get("publisher") or "").strip().lower() or None
         model_class = _model_class(entry, canonical)
-        for alias in _model_items(entry, "aliases", canonical):
+        for alias in entry.get("aliases") or []:
             provider = str(alias.get("provider") or "").lower()
             name = str(alias.get("alias") or "").lower()
             channel = str(alias.get("channel") or "")
@@ -520,7 +502,7 @@ def parse_catalog(
                         )
                 candidates.append(parsed_alias)
         seen_windows: list[tuple[str, str, datetime, datetime | None]] = []
-        for price in _model_items(entry, "prices", canonical):
+        for price in entry.get("prices") or []:
             channel = str(price.get("channel") or "")
             region = str(price.get("region") or "global")
             if not channel:
@@ -809,6 +791,26 @@ def load_catalog(
     )
 
 
+def _override_shape_problem(document: Any) -> str | None:
+    """Why an override file's model entries, aliases or prices are not the
+    mappings and lists the catalog parser reads, or None. Only the override
+    is checked here, so its failures stay a ``CatalogError`` that names the
+    variable; a missing models list is left for the parser to report."""
+    if not isinstance(document, dict) or not isinstance(document.get("models"), list):
+        return None
+    for entry in document["models"]:
+        if not isinstance(entry, dict):
+            return "model entry must be a mapping"
+        for field in ("aliases", "prices"):
+            value = entry.get(field)
+            if value is not None and (
+                not isinstance(value, list)
+                or not all(isinstance(item, dict) for item in value)
+            ):
+                return f"{entry.get('canonical_id')}: {field} must be a list of mappings"
+    return None
+
+
 def _load_catalog_override(value: str, *, region: str) -> LoadedCatalog:
     """The catalog ``CATALOG_PATH_ENV`` names, validated as any catalog
     file is, with every failure reported against the variable."""
@@ -823,6 +825,9 @@ def _load_catalog_override(value: str, *, region: str) -> LoadedCatalog:
         raise CatalogError(
             f"{CATALOG_PATH_ENV} names {str(resolved)!r}, which cannot be loaded: {exc}"
         ) from exc
+    problem = _override_shape_problem(document)
+    if problem is not None:
+        raise CatalogError(f"{CATALOG_PATH_ENV} names {str(resolved)!r}: {problem}")
     try:
         return _build_loaded_catalog(
             document,

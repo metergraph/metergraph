@@ -107,15 +107,17 @@ _HEADER = "version: '2026-11-01'\ncurrency: USD\npricing_verified_at: '2026-11-0
         _HEADER + "models: [null]\n",
         _HEADER + "models:\n  - {canonical_id: example/a, aliases: [null]}\n",
         _HEADER + "models:\n  - {canonical_id: example/a, prices: [null]}\n",
+        _HEADER + "models:\n  - {canonical_id: example/a, aliases: not-a-list}\n",
+        _HEADER + "models:\n  - {canonical_id: example/a, prices: {channel: x}}\n",
     ],
-    ids=["null-model", "null-alias", "null-price"],
+    ids=["null-model", "null-alias", "null-price", "alias-string", "price-mapping"],
 )
-def test_nested_null_entries_fail_as_catalog_errors(monkeypatch, tmp_path, content):
+def test_malformed_model_shapes_fail_as_catalog_errors(monkeypatch, tmp_path, content):
     path = tmp_path / "override.yaml"
     path.write_text(content)
     monkeypatch.setenv(CATALOG_PATH_ENV, str(path))
 
-    with pytest.raises(CatalogError, match=CATALOG_PATH_ENV):
+    with pytest.raises(CatalogError, match=rf"^{CATALOG_PATH_ENV} names .*must be a"):
         load_catalog()
 
 

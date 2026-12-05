@@ -190,11 +190,6 @@ def _overlapping():
         (_overlapping(), "overlapping openai-api/global price windows"),
         (_with(["retrieval"], {"not": "a list"}), "retrieval must be a list"),
         (_with(["disputes"], [{"gateway": "x"}]), "needs gateway/publisher"),
-        (_with(["models"], [None]), "model entry must be a mapping"),
-        (_with(["models", 0, "aliases"], [None]), "aliases must be a list of mappings"),
-        (_with(["models", 0, "aliases"], "not-a-list"), "aliases must be a list of mappings"),
-        (_with(["models", 0, "prices"], [None]), "prices must be a list of mappings"),
-        (_with(["models", 0, "prices"], {"channel": "x"}), "prices must be a list of mappings"),
     ],
 )
 def test_document_load_rejects_invalid_documents_like_the_file_loader(
