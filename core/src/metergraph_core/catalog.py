@@ -873,7 +873,7 @@ def _price_tokens(
         for part in (input_usd, output_usd, cache_read_usd, cache_write_usd, request_usd)
     ]
     parts[0] += cost - sum(parts)
-    tier = ("flex" if google_flex or openai_flex else "batch" if batch
+    tier = ("deferred" if deferred is not None else "flex" if google_flex or openai_flex else "batch" if batch
             else "priority" if priority_rates is not None else "standard")
     applied_rate = (None if any(reason in {"unsupported_service_tier", "batch_rate_unavailable"}
                                for reason in reasons) else "off_peak" if tier == "standard" and off_peak < 1 else tier)
