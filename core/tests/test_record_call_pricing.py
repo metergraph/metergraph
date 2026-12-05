@@ -223,3 +223,43 @@ def test_unsupported_rate_has_no_applied_rate_context():
     result = price_call_from_record(dict(provider='anthropic', model='claude-sonnet-4-6',
         ts=AT, input_tokens=1000, output_tokens=100, service_tier='flex'))
     assert result.token_cost.applied_rate is None
+@pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen'])
+def test_vertex_deferred_discounts_tokens_and_cache_but_not_search(model):
+    base = dict(provider='vertex-ai', model=model, ts='2026-12-05T12:00:00Z',
+                input_tokens=1000, output_tokens=150, reasoning_tokens=50,
+                cache_read_tokens=200, grounding_queries=2, grounded_prompt=1)
+    standard = price_call_from_record(base)
+    deferred = price_call_from_record({**base, 'service_tier': 'deferred'})
+    assert deferred.status == 'priced'
+    assert deferred.token_cost.applied_rate.tier == 'deferred'
+    assert deferred.token_cost.applied_rate.off_peak_multiplier == Decimal(1)
+    assert deferred.token_cost.cost_usd == standard.token_cost.cost_usd / 2
+    assert deferred.retrieval_cost_usd == standard.retrieval_cost_usd == Decimal('.028')
+    assert deferred.cost_usd == standard.token_cost.cost_usd / 2 + Decimal('.028')
+
+
+@pytest.mark.parametrize('extra', [
+    {'provider': 'google'}, {'model': 'gemini-2.5-flash'},
+    {'batch': True}, {'ts': '2026-12-04T12:00:00Z'},
+])
+def test_deferred_does_not_guess_unsupported_channel_model_batch_or_history(extra):
+    row = dict(provider='vertex-ai', model='gemini-4-argon', ts='2026-12-05T12:00:00Z',
+               input_tokens=1000, output_tokens=100, service_tier='deferred')
+    result = price_call_from_record({**row, **extra})
+    assert result.status != 'priced' and result.cost_usd is None
+    if result.token_cost.price is not None:
+        assert 'service_tier' in result.missing_dimensions
+
+
+@pytest.mark.parametrize('policy', [False, {'effective_from': 'bad', 'token_multiplier': .5},
+    {'effective_from': '2026-12-05', 'token_multiplier': -1},
+    {'effective_from': '2026-12-05', 'token_multiplier': float('nan')}])
+def test_invalid_deferred_policy_is_rejected(policy):
+    from metergraph_core import CatalogError, load_catalog
+    from metergraph_core.loader import parse_catalog
+    document = load_catalog().document
+    row = next(p for m in document['models'] if m['canonical_id'] == 'google/gemini-4-argon'
+               for p in m['prices'] if p['channel'] == 'google-vertex-ai')
+    row.setdefault('rules', {})['deferred'] = policy
+    with pytest.raises(CatalogError):
+        parse_catalog(document)

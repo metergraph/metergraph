@@ -2582,6 +2582,7 @@ models:
         batch_output_per_mtok: 10.00
         batch_cache_read_per_mtok: 0.10
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 7.2
@@ -2697,6 +2698,7 @@ models:
         batch_input_per_mtok: 0.75
         batch_output_per_mtok: 4.50
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 2.7
@@ -3774,6 +3776,7 @@ models:
         output_per_mtok: 3.75
         cache_read_per_mtok: 0.075
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 1.35
@@ -3787,6 +3790,7 @@ models:
         output_per_mtok: 7.50
         cache_read_per_mtok: 0.15
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 2.7
@@ -3885,6 +3889,7 @@ models:
         output_per_mtok: 3.75
         cache_read_per_mtok: 0.075
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 1.35
@@ -3898,6 +3903,7 @@ models:
         output_per_mtok: 7.50
         cache_read_per_mtok: 0.15
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 2.7
@@ -3969,6 +3975,7 @@ models:
         output_per_mtok: 3.75
         cache_read_per_mtok: 0.075
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 1.35
@@ -3982,6 +3989,7 @@ models:
         output_per_mtok: 7.50
         cache_read_per_mtok: 0.15
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 2.7
@@ -14623,6 +14631,7 @@ models:
         batch_output_per_mtok: 3.75
         batch_cache_read_per_mtok: 0.0375
         rules:
+          deferred: {effective_from: "2026-12-05", token_multiplier: 0.5}
           priority:
             effective_from: '2026-11-22'
             input_per_mtok: 2.7

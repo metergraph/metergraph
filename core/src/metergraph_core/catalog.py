@@ -597,6 +597,15 @@ def _cached_count(value: Any, name: str, reasons: list[str]) -> int | None:
     return count
 
 
+def _deferred_multiplier(price: Price, rules: Mapping[str, Any], at: datetime) -> Decimal | None:
+    policy = rules.get("deferred")
+    if price.publisher != "google" or price.pricing_channel != "google-vertex-ai" or price.region != "global" or not isinstance(policy, Mapping):
+        return None
+    effective = _coerce_datetime(policy.get("effective_from"))
+    multiplier = _decimal(policy.get("token_multiplier"))
+    return multiplier if effective is not None and at >= effective and multiplier is not None and 0 < multiplier <= 1 else None
+
+
 def _supports_flex(price: Price | None) -> bool:
     return price is not None and (
         (price.publisher == "openai" and price.pricing_channel == "openai-api") or
@@ -690,6 +699,7 @@ def _price_tokens(
     cache_read_rate = price.cache_read_per_mtok
     cache_write_5m_rate = price.cache_write_5m_per_mtok
     cache_write_1h_rate = price.cache_write_1h_per_mtok
+    deferred = _deferred_multiplier(price, rules, at) if service_tier == "deferred" and not batch else None
     flex = service_tier == "flex"
     google_flex = flex and price.publisher == "google" and price.pricing_channel in {
         "google-api", "google-vertex-ai",
@@ -708,8 +718,13 @@ def _price_tokens(
                     "cache_write_5m_per_mtok", "cache_write_1h_per_mtok",
                 )
             )
-    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or priority_rates is not None):
+    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or priority_rates is not None or deferred is not None):
         reasons.append("unsupported_service_tier")
+    if deferred is not None:
+        input_rate, output_rate, cache_read_rate = (
+            rate * deferred if rate is not None else None
+            for rate in (input_rate, output_rate, cache_read_rate)
+        )
     if google_flex:
         # Google publishes Flex at half the standard token rates, including cache reads.
         # https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing

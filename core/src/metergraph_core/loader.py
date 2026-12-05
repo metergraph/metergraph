@@ -560,6 +560,14 @@ def parse_catalog(
                     f"{canonical}: invalid batch_cache_write_1h_per_mtok "
                     f"{batch_cache_write_1h!r}"
                 )
+            deferred = (price.get("rules") or {}).get("deferred")
+            if deferred is not None:
+                if not isinstance(deferred, Mapping):
+                    raise CatalogError(f"{canonical}: deferred rates must be a mapping")
+                _date(deferred.get("effective_from"), field="deferred.effective_from", model=canonical)
+                multiplier = _decimal(deferred.get("token_multiplier"))
+                if multiplier is None or not multiplier.is_finite() or not 0 < multiplier <= 1:
+                    raise CatalogError(f"{canonical}: invalid deferred token_multiplier")
             priority = (price.get("rules") or {}).get("priority")
             if priority is not None:
                 if not isinstance(priority, Mapping):

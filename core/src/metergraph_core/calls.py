@@ -297,7 +297,7 @@ def price_call_from_record(
     if agent:
         channel = 'perplexity-agent-api'
     tier = row.get('service_tier')
-    if token_cost is None or token_cost.effective_at is None or agent or identity_changed or tier in ('flex', 'priority', 'fast'):
+    if token_cost is None or token_cost.effective_at is None or agent or identity_changed or tier in ('flex', 'priority', 'fast', 'deferred'):
         values = {key: row.get(key) for key in ('input_tokens', 'output_tokens', 'cache_read_tokens',
             'cache_write_tokens', 'cache_write_5m_tokens', 'cache_write_1h_tokens')}
         def cost(**usage):
@@ -320,7 +320,8 @@ def price_call_from_record(
             missing_dimensions=tuple(dict.fromkeys((*token_cost.missing_dimensions, 'incomplete_usage'))))
     flex_priced = tier == 'flex' and _supports_flex(token_cost.price)
     priority_priced = tier in ('priority', 'fast') and 'unsupported_service_tier' not in token_cost.reasons
-    if tier is not None and tier not in ('standard', 'default', 'auto', 'batch') and not (flex_priced or priority_priced):
+    deferred_priced = tier == 'deferred' and 'unsupported_service_tier' not in token_cost.reasons
+    if tier is not None and tier not in ('standard', 'default', 'auto', 'batch') and not (flex_priced or priority_priced or deferred_priced):
         token_cost = replace(token_cost, status='partial',
             missing_dimensions=tuple(dict.fromkeys((*token_cost.missing_dimensions, 'service_tier'))))
     model = token_cost.canonical_model or row.get('model')
