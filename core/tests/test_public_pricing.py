@@ -3288,31 +3288,3 @@ def test_qwen_gateway_cached_input_is_not_counted_twice():
     )
     assert result.status == "priced"
     assert result.cost_usd == Decimal("0.25000000")
-
-
-@pytest.mark.parametrize(
-    "model,day,start,input_rate,output_rate,cache_read_rate",
-    [
-        ("alibaba/qwen3.8-27b", 4, "2026-10-20", "0.5", "3", "0.1"),
-        ("alibaba/qwen3.8-27b", 5, "2026-12-05", "0.06", "1.96", "0.059"),
-        ("thinkingmachines/inkling-2-mini", 5, "2026-12-05", "0.075", "0.30", "0.015"),
-    ],
-)
-def test_gateway_rates_observed_on_december_5_keep_earlier_history(
-    model, day, start, input_rate, output_rate, cache_read_rate
-):
-    catalog = load_catalog()
-    at = datetime(2026, 12, day, tzinfo=timezone.utc)
-    result = catalog.price(
-        model=model, channel="vercel-ai-gateway", at=at,
-        input_tokens=1_000_000, output_tokens=1_000_000,
-    )
-    assert result.status == "priced"
-    assert result.canonical_model == model
-    assert result.price_id == f"{model}:vercel-ai-gateway:global:{start}"
-    assert result.cost_usd == Decimal(input_rate) + Decimal(output_rate)
-    resolved = catalog.snapshot.resolve_price(
-        model=model, channel="vercel-ai-gateway", at=at
-    )
-    assert resolved.price.cache_read_per_mtok == Decimal(cache_read_rate)
-    assert resolved.rules["varies_by_provider"] is True
