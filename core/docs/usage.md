@@ -15,7 +15,12 @@ calculation, and service lifecycle examples. This guide covers detailed behavior
 ## Loading catalogs
 
 `load_catalog()` loads the catalog bundled in the installed package. Pass an
-explicit `path` for tests or a self-hosted catalog replacement. The returned
+explicit `path` for tests or a self-hosted catalog replacement. Called without
+a path, it loads the file named by the `METERGRAPH_PRICE_CATALOG_PATH`
+environment variable (`CATALOG_PATH_ENV`) when that is set, so a process can
+price with exactly the reviewed catalog it was handed. An explicit `path`
+wins; a set variable that is blank or names a missing or invalid file raises
+`CatalogError` and never falls back to the bundled catalog. The returned
 `LoadedCatalog` exposes the declared catalog `version`, the SHA-256
 `content_hash` of the loaded bytes, the parsed `document`, and the immutable
 `snapshot` used for pricing.
@@ -343,6 +348,18 @@ mismatches on any route, mismatched offer-group credentials/providers, and dupli
 remains exclusively in `prices.yaml`; being priceable does not automatically
 make a model an approved analysis candidate.
 
+### Gateway offers
+
+`project_gateway_offers(models, catalog, gateway_models, at=...)` makes every
+language model in a supplied AI Gateway model list that the catalog prices on
+`vercel-ai-gateway` at `at` available for analysis, without a registry entry
+per model. It performs no I/O; the caller supplies the parsed Gateway
+`/v1/models` document and decides how often to refresh it. The result's
+`registry` is the base registry with projected routes appended, `offers` lists
+each offered route with its resolved catalog price, and `exclusions` gives a
+reason for everything not offered. The base registry is unchanged. See
+[Gateway offer projection](gateway-offers.md).
+
 ### Model families
 
 A model entry in `prices.yaml` may name the stable product line it belongs to:
@@ -550,7 +567,8 @@ pricing sources that keep `prices.yaml` current; see
 
 It does not own HTTP routes, database access, migrations, authentication,
 tenancy, ingest, dashboard code, or any hosted-only concern, and it never reads
-server environment variables.
+server environment variables. The only variable it reads is its own
+`METERGRAPH_PRICE_CATALOG_PATH`; see [Loading catalogs](#loading-catalogs).
 
 ## Public API
 
@@ -558,6 +576,7 @@ server environment variables.
 from metergraph_core import (
     Alias,
     BillingDecision,
+    CATALOG_PATH_ENV,
     CatalogDeltaConflict,
     CatalogDeltaError,
     CatalogError,
@@ -565,6 +584,9 @@ from metergraph_core import (
     Catalogs,
     CostResult,
     GatewayBillingEvidence,
+    GatewayExclusion,
+    GatewayOffer,
+    GatewayProjection,
     LoadedCatalog,
     ModelFamily,
     ModelRegistry,
@@ -590,6 +612,7 @@ from metergraph_core import (
     parse_catalog,
     parse_catalog_delta,
     plan_low_risk_refresh,
+    project_gateway_offers,
     resolve_billing,
     response_format,
     structural_fingerprint,

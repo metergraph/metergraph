@@ -4,6 +4,7 @@ CatalogSnapshot."""
 import copy
 import hashlib
 import json
+import os
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
@@ -35,6 +36,9 @@ from .families import ModelFamily, common_family, parse_model_families
 from .retrieval import RetrievalCatalog, RetrievalCostResult, RetrievalPrice
 
 DEFAULT_CATALOG_PATH = Path(__file__).parent / "data" / "prices.yaml"
+# Names a catalog file that load_catalog() reads instead of the bundled one
+# when called without a path.
+CATALOG_PATH_ENV = "METERGRAPH_PRICE_CATALOG_PATH"
 _PROVIDER_SYNONYMS = {"bedrock": ("aws-bedrock", "aws")}
 
 
@@ -412,6 +416,22 @@ def _catalog_metadata(document: dict[str, Any]) -> tuple[str, date]:
     return currency, pricing_verified_at
 
 
+def _model_items(
+    entry: Mapping[str, Any], field: str, canonical: str
+) -> tuple[Mapping[str, Any], ...]:
+    """A model entry's ``aliases`` or ``prices``: absent or a list of
+    mappings. Anything else is refused, so the parsers that read the
+    document after this one can rely on that shape."""
+    value = entry.get(field)
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)) or not all(
+        isinstance(item, Mapping) for item in value
+    ):
+        raise CatalogError(f"{canonical}: {field} must be a list of mappings")
+    return tuple(value)
+
+
 def parse_catalog(
     document: Any,
 ) -> tuple[str, dict[tuple[str, str], tuple[Alias, ...]], list[Price]]:
@@ -425,6 +445,8 @@ def parse_catalog(
     prices: list[Price] = []
     seen_models: set[str] = set()
     for entry in document["models"]:
+        if not isinstance(entry, Mapping):
+            raise CatalogError("model entry must be a mapping")
         canonical = str(entry.get("canonical_id") or "")
         if not canonical:
             raise CatalogError("model entry missing canonical_id")
@@ -435,7 +457,7 @@ def parse_catalog(
         seen_models.add(canonical)
         publisher = str(entry.get("publisher") or "").strip().lower() or None
         model_class = _model_class(entry, canonical)
-        for alias in entry.get("aliases") or []:
+        for alias in _model_items(entry, "aliases", canonical):
             provider = str(alias.get("provider") or "").lower()
             name = str(alias.get("alias") or "").lower()
             channel = str(alias.get("channel") or "")
@@ -498,7 +520,7 @@ def parse_catalog(
                         )
                 candidates.append(parsed_alias)
         seen_windows: list[tuple[str, str, datetime, datetime | None]] = []
-        for price in entry.get("prices") or []:
+        for price in _model_items(entry, "prices", canonical):
             channel = str(price.get("channel") or "")
             region = str(price.get("region") or "global")
             if not channel:
@@ -764,14 +786,51 @@ def _build_loaded_catalog(
 def load_catalog(
     path: str | Path | None = None, *, region: str = "global"
 ) -> LoadedCatalog:
-    """Load a catalog file. ``content_hash`` is the SHA-256 of its bytes."""
-    resolved = Path(path) if path is not None else DEFAULT_CATALOG_PATH
+    """Load a catalog file. ``content_hash`` is the SHA-256 of its bytes.
+
+    Without ``path``, a ``METERGRAPH_PRICE_CATALOG_PATH`` environment
+    variable names the file to load instead of the bundled catalog, so a
+    process can read exactly the reviewed catalog it was handed. An explicit
+    ``path`` always wins. A set variable that is blank, unreadable or invalid
+    raises ``CatalogError``; it never falls back to the bundled catalog."""
+    if path is not None:
+        resolved = Path(path)
+    else:
+        override = os.environ.get(CATALOG_PATH_ENV)
+        if override is None:
+            resolved = DEFAULT_CATALOG_PATH
+        else:
+            return _load_catalog_override(override, region=region)
     content = resolved.read_bytes()
     return _build_loaded_catalog(
         yaml.safe_load(content),
         content_hash=hashlib.sha256(content).hexdigest(),
         region=region,
     )
+
+
+def _load_catalog_override(value: str, *, region: str) -> LoadedCatalog:
+    """The catalog ``CATALOG_PATH_ENV`` names, validated as any catalog
+    file is, with every failure reported against the variable."""
+    if not value.strip():
+        raise CatalogError(f"{CATALOG_PATH_ENV} is set but blank")
+    resolved = Path(value)
+    try:
+        content = resolved.read_bytes()
+        document = yaml.safe_load(content)
+    # ValueError: a path with an embedded NUL, or bytes that do not decode.
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise CatalogError(
+            f"{CATALOG_PATH_ENV} names {str(resolved)!r}, which cannot be loaded: {exc}"
+        ) from exc
+    try:
+        return _build_loaded_catalog(
+            document,
+            content_hash=hashlib.sha256(content).hexdigest(),
+            region=region,
+        )
+    except ValueError as exc:
+        raise CatalogError(f"{CATALOG_PATH_ENV} names {str(resolved)!r}: {exc}") from exc
 
 
 def load_catalog_document(

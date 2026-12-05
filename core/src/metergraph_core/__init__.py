@@ -27,6 +27,7 @@ from .billing import (
 )
 from .families import ModelFamily
 from .loader import (
+    CATALOG_PATH_ENV,
     parse_disputes,
     CatalogError,
     LoadedCatalog,
@@ -126,6 +127,7 @@ __all__ = [
     "validate_source_registry",
     "Alias",
     "BillingDecision",
+    "CATALOG_PATH_ENV",
     "CatalogError",
     "CatalogSnapshot",
     "CostComponents",
@@ -183,3 +185,9 @@ __all__ += ["CallCostResult", "RetrievalComponent", "RetrievalUsage", "compose_c
 from .reliability import ModelReliability, classify_model_reliability, classify_recorded_call
 
 __all__ += ["ModelReliability", "classify_model_reliability", "classify_recorded_call"]
+
+from .gateway_offers import (GATEWAY_EXCLUSION_REASONS, GatewayExclusion, GatewayOffer,
+                             GatewayProjection, project_gateway_offers)
+
+__all__ += ["GATEWAY_EXCLUSION_REASONS", "GatewayExclusion", "GatewayOffer",
+            "GatewayProjection", "project_gateway_offers"]
