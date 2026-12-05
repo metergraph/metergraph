@@ -47,6 +47,7 @@ from .models import (
     OfferGroup,
     ReleaseDate,
     TrainingPolicy,
+    catalog_gateway_routes,
     load_model_registry,
     parse_model_registry,
     validate_model_registry,
@@ -164,6 +165,7 @@ __all__ = [
     "Catalogs",
     "load_catalog",
     "load_catalog_document",
+    "catalog_gateway_routes",
     "load_model_registry",
     "normalize_gateway_evidence",
     "parse_catalog",
@@ -185,9 +187,3 @@ __all__ += ["CallCostResult", "RetrievalComponent", "RetrievalUsage", "compose_c
 from .reliability import ModelReliability, classify_model_reliability, classify_recorded_call
 
 __all__ += ["ModelReliability", "classify_model_reliability", "classify_recorded_call"]
-
-from .gateway_offers import (GATEWAY_EXCLUSION_REASONS, GatewayExclusion, GatewayOffer,
-                             GatewayProjection, project_gateway_offers)
-
-__all__ += ["GATEWAY_EXCLUSION_REASONS", "GatewayExclusion", "GatewayOffer",
-            "GatewayProjection", "project_gateway_offers"]

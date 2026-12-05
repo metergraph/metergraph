@@ -348,17 +348,56 @@ mismatches on any route, mismatched offer-group credentials/providers, and dupli
 remains exclusively in `prices.yaml`; being priceable does not automatically
 make a model an approved analysis candidate.
 
-### Gateway offers
+### Gateway routes from the catalog
 
-`project_gateway_offers(models, catalog, gateway_models, at=...)` makes every
-language model in a supplied AI Gateway model list that the catalog prices on
-`vercel-ai-gateway` at `at` available for analysis, without a registry entry
-per model. It performs no I/O; the caller supplies the parsed Gateway
-`/v1/models` document and decides how often to refresh it. The result's
-`registry` is the base registry with projected routes appended, `offers` lists
-each offered route with its resolved catalog price, and `exclusions` gives a
-reason for everything not offered. The base registry is unchanged. See
-[Gateway offer projection](gateway-offers.md).
+`catalog_gateway_routes(models, catalog, at=...)` returns every AI Gateway
+route the pricing catalog prices at `at`, as ordinary `ModelRoute` records, so
+a model priced on `vercel-ai-gateway` is available without a registry entry of
+its own:
+
+```python
+from datetime import datetime, timezone
+
+from metergraph_core import catalog_gateway_routes, load_catalog, load_model_registry
+
+models = load_model_registry()
+for route in catalog_gateway_routes(
+    models, load_catalog(), at=datetime.now(timezone.utc)
+):
+    policy = models.effective_training_policy(route)
+    print(route.id, route.canonical_id, policy.policy.training_on_customer_data)
+```
+
+The catalog is the only source: nothing is fetched or polled, so a model
+becomes available when a reviewed catalog that prices it is loaded. Each
+spelling the catalog lists on `vercel-ai-gateway`, under any provider, in the
+Gateway id form `publisher/model` (one slash, no colon) is resolved with the
+same channel-exact lookup as pricing; other spellings price observed traffic
+but are not ids a route can request. A route qualifies when
+that lookup resolves to a model listing the spelling in an alias in effect at
+`at`, with a current price that has not ended, and the model is
+`generative`.
+
+The routes the registry's `gateway` group lists come first, in its order, then
+every other qualifying route in catalog order. A static Gateway route already
+using a spelling is returned as it is, even when the `gateway` group leaves it
+out. Other spellings get an ordinary `vercel` route keyed `default:<spelling>`,
+named as the registry's model when it has one and by its canonical id when
+not, with no training policy of its own.
+
+`models.effective_training_policy()` accepts such a route as well as a route
+key, and resolves it as it does a registered route: the route's own policy,
+then the registry model's override when the registry has the model, then the
+serving provider's default. Its `registry_version` is the registry's.
+
+The registry is not changed, and nothing is added to it: its version, offer
+groups and curated selections, such as recommendations, keep their meaning,
+and `validate_model_registry()` still checks it on its own version date. Each
+returned route has met the alias, canonical-model and price checks at `at`.
+
+To run with the same catalog an application chose routes from, write that
+catalog to a file and set `METERGRAPH_PRICE_CATALOG_PATH`; see
+[Loading catalogs](#loading-catalogs).
 
 ### Model families
 
@@ -584,9 +623,6 @@ from metergraph_core import (
     Catalogs,
     CostResult,
     GatewayBillingEvidence,
-    GatewayExclusion,
-    GatewayOffer,
-    GatewayProjection,
     LoadedCatalog,
     ModelFamily,
     ModelRegistry,
@@ -612,7 +648,7 @@ from metergraph_core import (
     parse_catalog,
     parse_catalog_delta,
     plan_low_risk_refresh,
-    project_gateway_offers,
+    catalog_gateway_routes,
     resolve_billing,
     response_format,
     structural_fingerprint,
