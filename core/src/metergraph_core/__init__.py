@@ -27,6 +27,7 @@ from .billing import (
 )
 from .families import ModelFamily
 from .loader import (
+    CATALOG_PATH_ENV,
     parse_disputes,
     CatalogError,
     LoadedCatalog,
@@ -46,6 +47,7 @@ from .models import (
     OfferGroup,
     ReleaseDate,
     TrainingPolicy,
+    catalog_gateway_routes,
     load_model_registry,
     parse_model_registry,
     validate_model_registry,
@@ -126,6 +128,7 @@ __all__ = [
     "validate_source_registry",
     "Alias",
     "BillingDecision",
+    "CATALOG_PATH_ENV",
     "CatalogError",
     "CatalogSnapshot",
     "CostComponents",
@@ -162,6 +165,7 @@ __all__ = [
     "Catalogs",
     "load_catalog",
     "load_catalog_document",
+    "catalog_gateway_routes",
     "load_model_registry",
     "normalize_gateway_evidence",
     "parse_catalog",

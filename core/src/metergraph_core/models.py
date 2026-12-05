@@ -12,7 +12,13 @@ from typing import Any, Iterable, Mapping
 
 import yaml
 
-from .catalog import DEFAULT_MODEL_CLASS, MODEL_CLASSES, _iso_text
+from .catalog import (
+    DEFAULT_MODEL_CLASS,
+    GENERATIVE,
+    MODEL_CLASSES,
+    _coerce_datetime,
+    _iso_text,
+)
 from .loader import LoadedCatalog
 
 
@@ -218,21 +224,32 @@ class ModelRegistry:
     def model(self, canonical_id: str) -> ModelDefinition:
         return self.models[canonical_id]
 
-    def effective_training_policy(self, route_key: str) -> EffectiveTrainingPolicy:
+    def effective_training_policy(
+        self, route_key: str | ModelRoute
+    ) -> EffectiveTrainingPolicy:
         """The training policy for one route: the route's own policy, else the
         model's override for the route's serving provider and channel, else
         that provider and channel's default, else unknown. The first one
         found replaces the rest whole, so an explicit unknown stops
         inheritance. The publisher is never consulted: a model served by a
-        gateway or a cloud host follows that service's terms."""
-        route = self.routes[route_key]
+        gateway or a cloud host follows that service's terms.
+
+        ``route_key`` names a registered route, or is a route itself, such
+        as one from :func:`catalog_gateway_routes`; a route whose model the
+        registry lacks has no model override to inherit."""
+        route = (
+            route_key if isinstance(route_key, ModelRoute) else self.routes[route_key]
+        )
+        model = self.models.get(route.canonical_id)
         candidates = (
             ("route", route.training_policy),
             (
                 "model",
-                self.models[route.canonical_id]
-                .training_policy_overrides.get(route.provider, {})
-                .get(route.pricing_channel),
+                None
+                if model is None
+                else model.training_policy_overrides.get(route.provider, {}).get(
+                    route.pricing_channel
+                ),
             ),
             (
                 "provider",
@@ -772,3 +789,107 @@ def validate_model_registry(
                 f"{route.id}: no price for pricing channel "
                 f"{route.pricing_channel!r}"
             )
+
+
+_GATEWAY_GROUP = "gateway"
+# A Gateway model id as candidates carry it: publisher/model, one slash and
+# no colon. Other spellings the catalog prices on the channel are aliases
+# for observed traffic, not ids a route can request.
+_GATEWAY_MODEL_ID = re.compile(r"[^/:\s]+/[^/:\s]+")
+
+
+def _alias_in_effect(alias: Mapping[str, Any], when: datetime) -> bool:
+    start, end = alias.get("effective_from"), alias.get("effective_to")
+    return (start is None or _coerce_datetime(start) <= when) and (
+        end is None or when < _coerce_datetime(end)
+    )
+
+
+def catalog_gateway_routes(
+    registry: ModelRegistry, catalog: LoadedCatalog, *, at: datetime
+) -> tuple[ModelRoute, ...]:
+    """Every AI Gateway route the catalog prices at ``at``, read from the
+    catalog alone: the routes the registry's ``gateway`` group lists, in its
+    order, then the rest in catalog order.
+
+    Each spelling the catalog lists on the Gateway channel in the Gateway id
+    form ``publisher/model`` (one slash, no colon) is resolved with
+    ``CatalogSnapshot.resolve_price``. It qualifies when that resolves, at
+    ``at``, to a model that lists the spelling in an alias then in effect,
+    with a price in effect that has not ended, and the model is generative.
+    A static Gateway route already using the spelling for the same model is
+    returned as it is, whether or not the ``gateway`` group lists it.
+    Otherwise an ordinary route ``default:<spelling>`` is returned, named as
+    the registry's model when it has one and by its canonical id when not,
+    with no training policy of its own; pass it to
+    :meth:`ModelRegistry.effective_training_policy` to resolve one.
+
+    ``registry`` is not changed, and its version, offer groups and
+    validation keep their meaning: derived routes are not added to it."""
+    when = _coerce_datetime(at)
+    provider = OFFER_GROUP_PROVIDERS[_GATEWAY_GROUP]
+    channel = ROUTE_PROVIDER_CHANNELS[provider]
+    profile = OFFER_GROUP_PROFILES[_GATEWAY_GROUP]
+
+    # Each spelling once, as first written, with the models listing it on the
+    # Gateway channel in an alias in effect at ``at``.
+    spellings: dict[str, tuple[str, set[str]]] = {}
+    for entry in catalog.document.get("models", []):
+        for alias in entry.get("aliases") or []:
+            name = str(alias.get("alias") or "").strip()
+            if alias.get("channel") != channel or not _GATEWAY_MODEL_ID.fullmatch(name):
+                continue
+            _, listed = spellings.setdefault(name.lower(), (name, set()))
+            if _alias_in_effect(alias, when):
+                listed.add(str(entry["canonical_id"]))
+
+    static = {
+        route.model_id.lower(): route
+        for route in registry.routes.values()
+        if route.provider == provider
+    }
+    taken = {
+        route.id for route in registry.routes.values()
+        if profile in route.execution_profiles
+    }
+    base = registry.offer_groups.get(_GATEWAY_GROUP)
+    base_ids = base.route_ids if base is not None else ()
+    eligible: set[str] = set()
+    # Qualifying routes the base group does not list, in catalog order.
+    extra: list[ModelRoute] = []
+    for key, (name, listed) in spellings.items():
+        resolved = catalog.snapshot.resolve_price(model=name, channel=channel, at=when)
+        if (
+            resolved is None
+            or resolved.ended
+            or resolved.canonical_model not in listed
+            or resolved.model_class != GENERATIVE
+        ):
+            continue
+        canonical_id = resolved.canonical_model
+        route = static.get(key)
+        if route is not None:
+            if route.canonical_id == canonical_id and profile in route.execution_profiles:
+                eligible.add(route.key)
+                if route.key not in base_ids:
+                    extra.append(route)
+            continue
+        route_key = f"{profile}:{name}"
+        if route_key in registry.routes or name in taken:
+            continue
+        model = registry.models.get(canonical_id)
+        extra.append(ModelRoute(
+            key=route_key,
+            id=name,
+            canonical_id=canonical_id,
+            display_name=model.display_name if model is not None else canonical_id,
+            provider=provider,
+            model_id=name,
+            pricing_channel=channel,
+            execution_profiles=(profile,),
+        ))
+        taken.add(name)
+
+    return tuple(
+        [registry.routes[key] for key in base_ids if key in eligible] + extra
+    )
