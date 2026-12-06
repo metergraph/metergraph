@@ -310,9 +310,9 @@ def cost_from_response(
     A streamed call is costed from its final response or final usage chunk.
     Fees outside token usage, such as web search, are not included.
     ``service_tier`` overrides the tier the response reports, for responses
-    that do not state it, such as an OpenAI batch output line. A tier other
-    than standard, batch, or supported OpenAI/Google Flex turns the result
-    ``partial`` with ``service_tier`` missing.
+    that do not state it, such as an OpenAI batch output line. A tier without
+    a supported catalog rate turns the result ``partial`` with
+    ``service_tier`` missing.
     """
     data = _as_mapping(response)
     if format is not None and format not in _READERS:
@@ -352,7 +352,8 @@ def cost_from_response(
         usage["input_tokens"] = _native_input_tokens(usage, cost)
     result = cost(**usage)
     priority_priced = tier in ("priority", "fast") and "unsupported_service_tier" not in result.reasons
-    if tier is None or tier in _STANDARD_TIERS or batch or (tier == "flex" and _supports_flex(result.price)) or priority_priced or result.status == "unpriced":
+    deferred_priced = tier == "deferred" and result.applied_rate == "deferred"
+    if tier is None or tier in _STANDARD_TIERS or batch or (tier == "flex" and _supports_flex(result.price)) or priority_priced or deferred_priced or result.status == "unpriced":
         return result
     return replace(
         result,

@@ -279,3 +279,21 @@ def test_deferred_uses_explicit_effective_dated_rates_like_priority():
     result = price_call_from_record(row, catalog=loaded)
     assert result.status == 'priced' and result.token_cost.applied_rate == 'deferred'
     assert result.token_cost.cost_usd == Decimal('.000323')
+
+
+@pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen'])
+@pytest.mark.parametrize('tier,expected', [('standard', 'standard'), ('deferred', 'deferred'), ('priority', 'priority')])
+def test_supported_vertex_rate_is_consistent_across_public_entrypoints(model, tier, expected):
+    from metergraph_core import ModelUsage, cost_from_response, load_catalog, price_call_from_response
+    at = '2026-12-05T12:00:00Z'
+    response = {'modelVersion': model, 'usageMetadata': {'promptTokenCount': 1000, 'candidatesTokenCount': 100}}
+    loaded = load_catalog()
+    direct = loaded.calculate_cost(model=model, provider='vertex-ai', at=at,
+        usage=ModelUsage(input_tokens=1000, output_tokens=100, service_tier=tier))
+    native = cost_from_response('vertex-ai', response, at=at, service_tier=tier)
+    complete = price_call_from_response('vertex-ai', response, at=at, service_tier=tier).token_cost
+    record = price_call_from_record(dict(provider='vertex-ai', model=model, ts=at,
+        input_tokens=1000, output_tokens=100, service_tier=tier)).token_cost
+    for result in (direct, native, complete, record):
+        assert result.status == 'priced' and result.applied_rate == expected
+        assert result.cost_usd == direct.cost_usd
