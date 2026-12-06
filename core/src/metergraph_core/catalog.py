@@ -367,14 +367,6 @@ class CostComponents:
 
 
 @dataclass(frozen=True, slots=True)
-class AppliedRate:
-    """Rate schedule actually used. This does not assert a provider-reported tier."""
-
-    tier: str
-    off_peak_multiplier: Decimal = Decimal("1")
-
-
-@dataclass(frozen=True, slots=True)
 class CostResult:
     canonical_model: str | None
     price_id: str | None
@@ -399,7 +391,8 @@ class CostResult:
     # The class of the resolved catalog entry (see MODEL_CLASSES), or None
     # when no entry resolved.
     model_class: str | None = None
-    applied_rate: AppliedRate | None = None
+    # Catalog rate schedule used, not a provider-reported service tier.
+    applied_rate: str | None = None
 
     @property
     def model_id(self) -> str | None:
@@ -635,11 +628,11 @@ def _price_tokens(
     cache_write_1h_tokens: Any,
     batch: bool,
     service_tier: str | None = None,
-) -> tuple[Decimal, list[str], CostComponents, AppliedRate | None]:
+) -> tuple[Decimal, list[str], CostComponents, str | None]:
     """Cost a token usage against one already-selected price and its merged
     rules. Every token entry point reaches it through ``_cost_result`` so all
     compute identically. Returns the total, the reasons it is partial, and the
-    split by driver."""
+    split by driver, and applied rate schedule."""
     reasons: list[str] = []
     input_count = _tokens(input_tokens)
     output_count = _tokens(output_tokens)
@@ -868,7 +861,7 @@ def _price_tokens(
     tier = ("flex" if google_flex or openai_flex else "batch" if batch
             else "priority" if priority_rates is not None else "standard")
     applied_rate = (None if any(reason in {"unsupported_service_tier", "batch_rate_unavailable"}
-                               for reason in reasons) else AppliedRate(tier, off_peak))
+                               for reason in reasons) else "off_peak" if tier == "standard" and off_peak < 1 else tier)
     return cost, reasons, CostComponents(*parts), applied_rate
 
 

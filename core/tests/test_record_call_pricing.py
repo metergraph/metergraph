@@ -207,8 +207,7 @@ def test_cost_reports_the_rate_it_actually_applied_without_a_served_tier_guess(t
                input_tokens=1000, output_tokens=100, service_tier=tier, batch=batch)
     result = price_call_from_record(row)
     assert result.status == 'priced'
-    assert result.token_cost.applied_rate.tier == expected
-    assert result.token_cost.applied_rate.off_peak_multiplier == Decimal(1)
+    assert result.token_cost.applied_rate == expected
     assert row['service_tier'] == tier
 
 
@@ -217,8 +216,7 @@ def test_off_peak_rate_context_comes_from_the_same_pricing_calculation():
                input_tokens=1000, output_tokens=100)
     result = price_call_from_record(row)
     assert result.status == 'priced'
-    assert result.token_cost.applied_rate.tier == 'standard'
-    assert result.token_cost.applied_rate.off_peak_multiplier == Decimal('.5')
+    assert result.token_cost.applied_rate == 'off_peak'
 
 
 def test_unsupported_rate_has_no_applied_rate_context():
