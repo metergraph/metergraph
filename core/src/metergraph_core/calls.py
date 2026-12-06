@@ -310,7 +310,7 @@ def price_call_from_record(
         normalize_provider(provider or '') in {'google', 'vertex-ai'} and google_rejected_without_usage(row, channel)
     ):
         free = replace(token_cost, cost_usd=_ZERO, status='priced',
-            reasons=('provider_failure_not_billable',), missing_dimensions=(),
+            reasons=('provider_failure_not_billable',), missing_dimensions=(), applied_rate=None,
             components=CostComponents(_ZERO, _ZERO, _ZERO, _ZERO))
         return CallCostResult(free, (), _ZERO, _ZERO, None, 'priced', 'exact', (), loaded.content_hash)
     failed_stream = row.get('stream') is True and (

@@ -198,3 +198,28 @@ def test_openai_flex_respects_the_batch_long_context_exception(inputs):
 def test_provider_model_identity_preserves_unrelated_model_names(provider, model, expected_model, expected_channel):
     from metergraph_core.providers import model_identity
     assert model_identity(provider, model) == (expected_model, expected_channel)
+
+
+@pytest.mark.parametrize('tier, batch, expected', [(None, False, 'standard'), ('default', False, 'standard'),
+    ('flex', False, 'flex'), ('priority', False, 'priority'), ('batch', True, 'batch')])
+def test_cost_reports_the_rate_it_actually_applied_without_a_served_tier_guess(tier, batch, expected):
+    row = dict(provider='openai', model='gpt-6-sol', ts='2026-12-05T12:00:00Z',
+               input_tokens=1000, output_tokens=100, service_tier=tier, batch=batch)
+    result = price_call_from_record(row)
+    assert result.status == 'priced'
+    assert result.token_cost.applied_rate == expected
+    assert row['service_tier'] == tier
+
+
+def test_off_peak_rate_context_comes_from_the_same_pricing_calculation():
+    row = dict(provider='deepseek', model='deepseek-flash', ts='2026-12-05T01:00:00Z',
+               input_tokens=1000, output_tokens=100)
+    result = price_call_from_record(row)
+    assert result.status == 'priced'
+    assert result.token_cost.applied_rate == 'off_peak'
+
+
+def test_unsupported_rate_has_no_applied_rate_context():
+    result = price_call_from_record(dict(provider='anthropic', model='claude-sonnet-4-6',
+        ts=AT, input_tokens=1000, output_tokens=100, service_tier='flex'))
+    assert result.token_cost.applied_rate is None
