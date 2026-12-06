@@ -231,8 +231,7 @@ def test_vertex_deferred_discounts_tokens_and_cache_but_not_search(model):
     standard = price_call_from_record(base)
     deferred = price_call_from_record({**base, 'service_tier': 'deferred'})
     assert deferred.status == 'priced'
-    assert deferred.token_cost.applied_rate.tier == 'deferred'
-    assert deferred.token_cost.applied_rate.off_peak_multiplier == Decimal(1)
+    assert deferred.token_cost.applied_rate == 'deferred'
     assert deferred.token_cost.cost_usd == standard.token_cost.cost_usd / 2
     assert deferred.retrieval_cost_usd == standard.retrieval_cost_usd == Decimal('.028')
     assert deferred.cost_usd == standard.token_cost.cost_usd / 2 + Decimal('.028')
@@ -251,9 +250,10 @@ def test_deferred_does_not_guess_unsupported_channel_model_batch_or_history(extr
         assert 'service_tier' in result.missing_dimensions
 
 
-@pytest.mark.parametrize('policy', [False, {'effective_from': 'bad', 'token_multiplier': .5},
-    {'effective_from': '2026-12-05', 'token_multiplier': -1},
-    {'effective_from': '2026-12-05', 'token_multiplier': float('nan')}])
+@pytest.mark.parametrize('policy', [False, {'effective_from': 'bad', 'input_per_mtok': 1, 'output_per_mtok': 2},
+    {'effective_from': '2026-12-05', 'input_per_mtok': -1, 'output_per_mtok': 2},
+    {'effective_from': '2026-12-05', 'input_per_mtok': 1, 'output_per_mtok': float('nan')},
+    {'effective_from': '2026-12-05', 'input_per_mtok': 1}])
 def test_invalid_deferred_policy_is_rejected(policy):
     from metergraph_core import CatalogError, load_catalog
     from metergraph_core.loader import parse_catalog
@@ -263,3 +263,19 @@ def test_invalid_deferred_policy_is_rejected(policy):
     row.setdefault('rules', {})['deferred'] = policy
     with pytest.raises(CatalogError):
         parse_catalog(document)
+
+
+def test_deferred_uses_explicit_effective_dated_rates_like_priority():
+    from metergraph_core import load_catalog
+    document = load_catalog().document
+    offering = next(p for m in document['models'] if m['canonical_id'] == 'google/gemini-4-argon'
+                    for p in m['prices'] if p['channel'] == 'google-vertex-ai' and 'deferred' in p.get('rules', {}))
+    offering['rules']['deferred'] = {'effective_from': '2026-12-05',
+        'input_per_mtok': '.123', 'output_per_mtok': '2', 'cache_read_per_mtok': '.01'}
+    from metergraph_core.loader import load_catalog_document
+    loaded = load_catalog_document(document)
+    row = dict(provider='vertex-ai', model='gemini-4-argon', ts='2026-12-05T12:00:00Z',
+               input_tokens=1000, output_tokens=100, service_tier='deferred')
+    result = price_call_from_record(row, catalog=loaded)
+    assert result.status == 'priced' and result.token_cost.applied_rate == 'deferred'
+    assert result.token_cost.cost_usd == Decimal('.000323')

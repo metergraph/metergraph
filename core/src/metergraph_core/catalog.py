@@ -597,15 +597,6 @@ def _cached_count(value: Any, name: str, reasons: list[str]) -> int | None:
     return count
 
 
-def _deferred_multiplier(price: Price, rules: Mapping[str, Any], at: datetime) -> Decimal | None:
-    policy = rules.get("deferred")
-    if price.publisher != "google" or price.pricing_channel != "google-vertex-ai" or price.region != "global" or not isinstance(policy, Mapping):
-        return None
-    effective = _coerce_datetime(policy.get("effective_from"))
-    multiplier = _decimal(policy.get("token_multiplier"))
-    return multiplier if effective is not None and at >= effective and multiplier is not None and 0 < multiplier <= 1 else None
-
-
 def _supports_flex(price: Price | None) -> bool:
     return price is not None and (
         (price.publisher == "openai" and price.pricing_channel == "openai-api") or
@@ -613,12 +604,19 @@ def _supports_flex(price: Price | None) -> bool:
     )
 
 
-def _priority_rates(price: Price | None, at: datetime) -> Mapping[str, Any] | None:
-    if price is None or (price.publisher, price.pricing_channel) not in {
-        ("openai", "openai-api"), ("google", "google-vertex-ai"),
-    }:
+def _tier_rates(price: Price | None, at: datetime, tier: str) -> Mapping[str, Any] | None:
+    if price is None:
         return None
-    rates = price.rules.get("priority")
+    if tier == "priority":
+        if (price.publisher, price.pricing_channel) not in {
+            ("openai", "openai-api"), ("google", "google-vertex-ai"),
+        }:
+            return None
+    elif tier != "deferred" or (price.publisher, price.pricing_channel, price.region) != (
+        "google", "google-vertex-ai", "global"
+    ):
+        return None
+    rates = price.rules.get(tier)
     if not isinstance(rates, Mapping) or at < _coerce_datetime(rates["effective_from"]):
         return None
     return rates
@@ -699,32 +697,27 @@ def _price_tokens(
     cache_read_rate = price.cache_read_per_mtok
     cache_write_5m_rate = price.cache_write_5m_per_mtok
     cache_write_1h_rate = price.cache_write_1h_per_mtok
-    deferred = _deferred_multiplier(price, rules, at) if service_tier == "deferred" and not batch else None
     flex = service_tier == "flex"
     google_flex = flex and price.publisher == "google" and price.pricing_channel in {
         "google-api", "google-vertex-ai",
     }
     openai_flex = flex and price.publisher == "openai" and price.pricing_channel == "openai-api"
-    priority = service_tier in ("priority", "fast")
-    priority_rates = _priority_rates(price, at) if priority and not batch else None
-    if priority_rates is not None:
-        limit = priority_rates.get("max_input_tokens")
+    explicit_tier = "priority" if service_tier == "fast" else service_tier
+    tier_rates = (_tier_rates(price, at, explicit_tier)
+                  if service_tier in ("priority", "fast", "deferred") and not batch else None)
+    if tier_rates is not None:
+        limit = tier_rates.get("max_input_tokens")
         if limit is not None and input_count > limit:
-            priority_rates = None
+            tier_rates = None
         else:
             input_rate, output_rate, cache_read_rate, cache_write_5m_rate, cache_write_1h_rate = (
-                _decimal(priority_rates.get(key)) for key in (
+                _decimal(tier_rates.get(key)) for key in (
                     "input_per_mtok", "output_per_mtok", "cache_read_per_mtok",
                     "cache_write_5m_per_mtok", "cache_write_1h_per_mtok",
                 )
             )
-    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or priority_rates is not None or deferred is not None):
+    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or tier_rates is not None):
         reasons.append("unsupported_service_tier")
-    if deferred is not None:
-        input_rate, output_rate, cache_read_rate = (
-            rate * deferred if rate is not None else None
-            for rate in (input_rate, output_rate, cache_read_rate)
-        )
     if google_flex:
         # Google publishes Flex at half the standard token rates, including cache reads.
         # https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing
@@ -873,8 +866,8 @@ def _price_tokens(
         for part in (input_usd, output_usd, cache_read_usd, cache_write_usd, request_usd)
     ]
     parts[0] += cost - sum(parts)
-    tier = ("deferred" if deferred is not None else "flex" if google_flex or openai_flex else "batch" if batch
-            else "priority" if priority_rates is not None else "standard")
+    tier = (explicit_tier if tier_rates is not None else "flex" if google_flex or openai_flex
+            else "batch" if batch else "standard")
     applied_rate = (None if any(reason in {"unsupported_service_tier", "batch_rate_unavailable"}
                                for reason in reasons) else "off_peak" if tier == "standard" and off_peak < 1 else tier)
     return cost, reasons, CostComponents(*parts), applied_rate
