@@ -282,7 +282,9 @@ def test_deferred_uses_explicit_effective_dated_rates_like_priority():
 
 
 @pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen'])
-@pytest.mark.parametrize('tier,expected', [('standard', 'standard'), ('deferred', 'deferred'), ('priority', 'priority')])
+@pytest.mark.parametrize('tier,expected', [(None, 'standard'), ('standard', 'standard'), ('default', 'standard'),
+    ('standard_only', 'standard'), ('auto', 'standard'), ('on_demand', 'standard'),
+    ('deferred', 'deferred'), ('priority', 'priority'), ('fast', 'priority'), ('FAST', 'priority'), ('Priority', 'priority'), ('batch', 'batch')])
 def test_supported_vertex_rate_is_consistent_across_public_entrypoints(model, tier, expected):
     from metergraph_core import ModelUsage, cost_from_response, load_catalog, price_call_from_response
     at = '2026-12-05T12:00:00Z'
@@ -297,3 +299,36 @@ def test_supported_vertex_rate_is_consistent_across_public_entrypoints(model, ti
     for result in (direct, native, complete, record):
         assert result.status == 'priced' and result.applied_rate == expected
         assert result.cost_usd == direct.cost_usd
+
+
+@pytest.mark.parametrize('tier', ['future-tier', 'deferred'])
+def test_unsupported_rate_is_consistent_across_public_entrypoints(tier):
+    from metergraph_core import ModelUsage, cost_from_response, load_catalog, price_call_from_response
+    at = '2026-12-05T12:00:00Z'
+    response = {'object': 'response', 'model': 'gpt-5.4-mini', 'usage': {'input_tokens': 1000, 'output_tokens': 100}}
+    loaded = load_catalog()
+    results = [loaded.calculate_cost(model='gpt-5.4-mini', provider='openai', at=at,
+        usage=ModelUsage(input_tokens=1000, output_tokens=100, service_tier=tier)),
+        cost_from_response('openai', response, at=at, service_tier=tier),
+        price_call_from_response('openai', response, at=at, service_tier=tier).token_cost,
+        price_call_from_record(dict(provider='openai', model='gpt-5.4-mini', ts=at,
+            input_tokens=1000, output_tokens=100, service_tier=tier)).token_cost]
+    for result in results:
+        assert result.status == 'partial'
+        assert result.applied_rate is None
+        assert 'unsupported_service_tier' in result.reasons
+        assert 'service_tier' in result.missing_dimensions
+        assert result.cost_usd == results[0].cost_usd
+    cached = loaded.calculate_cost(model='gpt-5.4-mini', provider='openai', at=at,
+        usage=ModelUsage(input_tokens=1000, output_tokens=100))
+    reused = price_call_from_record(dict(provider='openai', model='gpt-5.4-mini', ts=at,
+        input_tokens=1000, output_tokens=100, service_tier=tier), token_cost=cached).token_cost
+    assert reused.status == 'partial' and reused.applied_rate is None
+    assert 'service_tier' in reused.missing_dimensions
+
+
+def test_applied_rate_contract_is_public():
+    from typing import get_args
+    from metergraph_core import APPLIED_RATES, AppliedRate
+    assert APPLIED_RATES == frozenset(get_args(AppliedRate))
+    assert {'standard', 'deferred', 'off_peak'} <= APPLIED_RATES

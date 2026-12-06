@@ -6,7 +6,18 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping, get_args
+
+AppliedRate = Literal["standard", "flex", "batch", "priority", "off_peak", "deferred"]
+APPLIED_RATES = frozenset(get_args(AppliedRate))
+
+
+def _normalize_service_tier(tier: str | None) -> str | None:
+    tier = tier.lower() if isinstance(tier, str) else tier
+    if tier in ("default", "standard_only", "auto", "on_demand"):
+        return "standard"
+    return "priority" if tier == "fast" else tier
+
 
 _MILLION = Decimal("1000000")
 _COST_QUANTUM = Decimal("0.00000001")
@@ -392,7 +403,7 @@ class CostResult:
     # when no entry resolved.
     model_class: str | None = None
     # Catalog rate schedule used, not a provider-reported service tier.
-    applied_rate: str | None = None
+    applied_rate: AppliedRate | None = None
 
     @property
     def model_id(self) -> str | None:
@@ -635,7 +646,7 @@ def _price_tokens(
     cache_write_1h_tokens: Any,
     batch: bool,
     service_tier: str | None = None,
-) -> tuple[Decimal, list[str], CostComponents, str | None]:
+) -> tuple[Decimal, list[str], CostComponents, AppliedRate | None]:
     """Cost a token usage against one already-selected price and its merged
     rules. Every token entry point reaches it through ``_cost_result`` so all
     compute identically. Returns the total, the reasons it is partial, and the
@@ -697,14 +708,16 @@ def _price_tokens(
     cache_read_rate = price.cache_read_per_mtok
     cache_write_5m_rate = price.cache_write_5m_per_mtok
     cache_write_1h_rate = price.cache_write_1h_per_mtok
+    service_tier = _normalize_service_tier(service_tier)
+    batch = batch or service_tier == "batch"
     flex = service_tier == "flex"
     google_flex = flex and price.publisher == "google" and price.pricing_channel in {
         "google-api", "google-vertex-ai",
     }
     openai_flex = flex and price.publisher == "openai" and price.pricing_channel == "openai-api"
-    explicit_tier = "priority" if service_tier == "fast" else service_tier
+    explicit_tier = service_tier
     tier_rates = (_tier_rates(price, at, explicit_tier)
-                  if service_tier in ("priority", "fast", "deferred") and not batch else None)
+                  if service_tier in ("priority", "deferred") and not batch else None)
     if tier_rates is not None:
         limit = tier_rates.get("max_input_tokens")
         if limit is not None and input_count > limit:
@@ -716,7 +729,7 @@ def _price_tokens(
                     "cache_write_5m_per_mtok", "cache_write_1h_per_mtok",
                 )
             )
-    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or tier_rates is not None):
+    if service_tier not in (None, "standard", "batch") and not (google_flex or openai_flex or tier_rates is not None):
         reasons.append("unsupported_service_tier")
     if google_flex:
         # Google publishes Flex at half the standard token rates, including cache reads.
@@ -904,6 +917,8 @@ def _cost_result(
         for dimension in ("input_tokens", "output_tokens")
         if f"missing_{dimension}" in reasons
     )
+    if "unsupported_service_tier" in reasons:
+        missing += ("service_tier",)
     return CostResult(
         resolved.canonical_model,
         resolved.price.id,

@@ -1,6 +1,8 @@
 """Reusable MeterGraph catalog and deterministic token-cost pricing core."""
 
 from .catalog import (
+    APPLIED_RATES,
+    AppliedRate,
     DECISION,
     DEFAULT_MODEL_CLASS,
     GENERATIVE,
@@ -97,6 +99,8 @@ from .sources import (
 )
 
 __all__ = [
+    "APPLIED_RATES",
+    "AppliedRate",
     "DECISION",
     "DEFAULT_MODEL_CLASS",
     "GENERATIVE",

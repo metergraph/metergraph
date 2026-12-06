@@ -6,7 +6,7 @@ from decimal import Decimal
 import re
 from typing import Any, Mapping, Sequence
 
-from .catalog import CostComponents, CostResult, ModelUsage, direct_channel_for_provider, normalize_provider, _supports_flex
+from .catalog import CostComponents, CostResult, ModelUsage, direct_channel_for_provider, normalize_provider
 from .loader import LoadedCatalog
 from .providers import model_identity
 from .providers.anthropic import rejected_without_usage
@@ -297,7 +297,7 @@ def price_call_from_record(
     if agent:
         channel = 'perplexity-agent-api'
     tier = row.get('service_tier')
-    if token_cost is None or token_cost.effective_at is None or agent or identity_changed or tier in ('flex', 'priority', 'fast', 'deferred'):
+    if token_cost is None or token_cost.effective_at is None or agent or identity_changed or tier is not None:
         values = {key: row.get(key) for key in ('input_tokens', 'output_tokens', 'cache_read_tokens',
             'cache_write_tokens', 'cache_write_5m_tokens', 'cache_write_1h_tokens')}
         def cost(**usage):
@@ -318,12 +318,6 @@ def price_call_from_record(
     if row.get('usage_complete') is False or failed_stream:
         token_cost = replace(token_cost, status='partial',
             missing_dimensions=tuple(dict.fromkeys((*token_cost.missing_dimensions, 'incomplete_usage'))))
-    flex_priced = tier == 'flex' and _supports_flex(token_cost.price)
-    priority_priced = tier in ('priority', 'fast') and 'unsupported_service_tier' not in token_cost.reasons
-    deferred_priced = tier == 'deferred' and 'unsupported_service_tier' not in token_cost.reasons
-    if tier is not None and tier not in ('standard', 'default', 'auto', 'batch') and not (flex_priced or priority_priced or deferred_priced):
-        token_cost = replace(token_cost, status='partial',
-            missing_dimensions=tuple(dict.fromkeys((*token_cost.missing_dimensions, 'service_tier'))))
     model = token_cost.canonical_model or row.get('model')
     return compose_call_cost(token_cost, catalog=loaded, provider=provider, channel=channel,
         region=region, retrieval=_record_retrieval_usage(row, model))
