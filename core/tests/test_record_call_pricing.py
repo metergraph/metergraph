@@ -282,7 +282,7 @@ def test_deferred_uses_explicit_effective_dated_rates_like_priority():
 
 
 @pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen'])
-@pytest.mark.parametrize('tier,expected', [(None, 'standard'), ('standard', 'standard'), ('default', 'standard'),
+@pytest.mark.parametrize('tier,expected', [(None, 'standard'), ('', 'standard'), ('  STANDARD ', 'standard'), ('standard', 'standard'), ('default', 'standard'),
     ('standard_only', 'standard'), ('auto', 'standard'), ('on_demand', 'standard'),
     ('deferred', 'deferred'), ('priority', 'priority'), ('fast', 'priority'), ('FAST', 'priority'), ('Priority', 'priority'), ('batch', 'batch')])
 def test_supported_vertex_rate_is_consistent_across_public_entrypoints(model, tier, expected):

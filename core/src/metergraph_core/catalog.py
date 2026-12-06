@@ -13,7 +13,7 @@ APPLIED_RATES = frozenset(get_args(AppliedRate))
 
 
 def _normalize_service_tier(tier: str | None) -> str | None:
-    tier = tier.lower() if isinstance(tier, str) else tier
+    tier = (tier.strip().lower() or None) if isinstance(tier, str) else tier
     if tier in ("default", "standard_only", "auto", "on_demand"):
         return "standard"
     return "priority" if tier == "fast" else tier
