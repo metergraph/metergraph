@@ -28,7 +28,7 @@ def test_prices_yaml_parses():
     assert VERSION
     assert DOC["models"]
     assert LOADED.currency == "USD"
-    assert LOADED.pricing_verified_at.isoformat() == "2026-11-27"
+    assert LOADED.pricing_verified_at.isoformat() == "2026-12-02"
 
 
 def test_mai_thinking_global_standard_price_and_cache_split():
@@ -1727,6 +1727,15 @@ def test_gpt56_sol_direct_correction_effective_2026_08_21_keeps_long_context():
         + Decimal(1_000) * Decimal("20.00") * Decimal("1.5") / Decimal(1_000_000)
     )
     assert long_context.cost_usd == expected.quantize(Decimal("0.00000001"))
+
+
+def test_gpt6_astra_law_long_context_applies_from_first_verified_row():
+    result = SNAPSHOT.cost(
+        provider="openai", model="gpt-6-astra-law", at=_at("2026-11-04"),
+        input_tokens=300_000, output_tokens=100_000,
+    )
+    assert result.status == "priced"
+    assert result.cost_usd == Decimal("13.50000000")
 
 
 def test_gemini36_flash_gateway_promo_reverts_on_2027_boundary():
