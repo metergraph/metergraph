@@ -6,7 +6,18 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping, get_args
+
+AppliedRate = Literal["standard", "flex", "batch", "priority", "off_peak", "deferred"]
+APPLIED_RATES = frozenset(get_args(AppliedRate))
+
+
+def _normalize_service_tier(tier: str | None) -> str | None:
+    tier = (tier.strip().lower() or None) if isinstance(tier, str) else tier
+    if tier in ("default", "standard_only", "auto", "on_demand"):
+        return "standard"
+    return "priority" if tier == "fast" else tier
+
 
 _MILLION = Decimal("1000000")
 _COST_QUANTUM = Decimal("0.00000001")
@@ -391,6 +402,8 @@ class CostResult:
     # The class of the resolved catalog entry (see MODEL_CLASSES), or None
     # when no entry resolved.
     model_class: str | None = None
+    # Catalog rate schedule used, not a provider-reported service tier.
+    applied_rate: AppliedRate | None = None
 
     @property
     def model_id(self) -> str | None:
@@ -602,12 +615,19 @@ def _supports_flex(price: Price | None) -> bool:
     )
 
 
-def _priority_rates(price: Price | None, at: datetime) -> Mapping[str, Any] | None:
-    if price is None or (price.publisher, price.pricing_channel) not in {
-        ("openai", "openai-api"), ("google", "google-vertex-ai"),
-    }:
+def _tier_rates(price: Price | None, at: datetime, tier: str) -> Mapping[str, Any] | None:
+    if price is None:
         return None
-    rates = price.rules.get("priority")
+    if tier == "priority":
+        if (price.publisher, price.pricing_channel) not in {
+            ("openai", "openai-api"), ("google", "google-vertex-ai"),
+        }:
+            return None
+    elif tier != "deferred" or (price.publisher, price.pricing_channel, price.region) != (
+        "google", "google-vertex-ai", "global"
+    ):
+        return None
+    rates = price.rules.get(tier)
     if not isinstance(rates, Mapping) or at < _coerce_datetime(rates["effective_from"]):
         return None
     return rates
@@ -626,11 +646,11 @@ def _price_tokens(
     cache_write_1h_tokens: Any,
     batch: bool,
     service_tier: str | None = None,
-) -> tuple[Decimal, list[str], CostComponents]:
+) -> tuple[Decimal, list[str], CostComponents, AppliedRate | None]:
     """Cost a token usage against one already-selected price and its merged
     rules. Every token entry point reaches it through ``_cost_result`` so all
     compute identically. Returns the total, the reasons it is partial, and the
-    split by driver."""
+    split by driver, and applied rate schedule."""
     reasons: list[str] = []
     input_count = _tokens(input_tokens)
     output_count = _tokens(output_tokens)
@@ -688,25 +708,28 @@ def _price_tokens(
     cache_read_rate = price.cache_read_per_mtok
     cache_write_5m_rate = price.cache_write_5m_per_mtok
     cache_write_1h_rate = price.cache_write_1h_per_mtok
+    service_tier = _normalize_service_tier(service_tier)
+    batch = batch or service_tier == "batch"
     flex = service_tier == "flex"
     google_flex = flex and price.publisher == "google" and price.pricing_channel in {
         "google-api", "google-vertex-ai",
     }
     openai_flex = flex and price.publisher == "openai" and price.pricing_channel == "openai-api"
-    priority = service_tier in ("priority", "fast")
-    priority_rates = _priority_rates(price, at) if priority and not batch else None
-    if priority_rates is not None:
-        limit = priority_rates.get("max_input_tokens")
+    explicit_tier = service_tier
+    tier_rates = (_tier_rates(price, at, explicit_tier)
+                  if service_tier in ("priority", "deferred") and not batch else None)
+    if tier_rates is not None:
+        limit = tier_rates.get("max_input_tokens")
         if limit is not None and input_count > limit:
-            priority_rates = None
+            tier_rates = None
         else:
             input_rate, output_rate, cache_read_rate, cache_write_5m_rate, cache_write_1h_rate = (
-                _decimal(priority_rates.get(key)) for key in (
+                _decimal(tier_rates.get(key)) for key in (
                     "input_per_mtok", "output_per_mtok", "cache_read_per_mtok",
                     "cache_write_5m_per_mtok", "cache_write_1h_per_mtok",
                 )
             )
-    if service_tier not in (None, "standard", "default", "standard_only", "auto", "on_demand", "batch") and not (google_flex or openai_flex or priority_rates is not None):
+    if service_tier not in (None, "standard", "batch") and not (google_flex or openai_flex or tier_rates is not None):
         reasons.append("unsupported_service_tier")
     if google_flex:
         # Google publishes Flex at half the standard token rates, including cache reads.
@@ -856,7 +879,11 @@ def _price_tokens(
         for part in (input_usd, output_usd, cache_read_usd, cache_write_usd, request_usd)
     ]
     parts[0] += cost - sum(parts)
-    return cost, reasons, CostComponents(*parts)
+    tier = (explicit_tier if tier_rates is not None else "flex" if google_flex or openai_flex
+            else "batch" if batch else "standard")
+    applied_rate = (None if any(reason in {"unsupported_service_tier", "batch_rate_unavailable"}
+                               for reason in reasons) else "off_peak" if tier == "standard" and off_peak < 1 else tier)
+    return cost, reasons, CostComponents(*parts), applied_rate
 
 
 def _cost_result(
@@ -868,7 +895,7 @@ def _cost_result(
 ) -> CostResult:
     """Cost ``usage`` against a resolved price. Every token entry point builds
     its result here, so all of them compute and report identically."""
-    cost, reasons, components = _price_tokens(
+    cost, reasons, components, applied_rate = _price_tokens(
         resolved.price,
         resolved.rules,
         at=at,
@@ -890,6 +917,8 @@ def _cost_result(
         for dimension in ("input_tokens", "output_tokens")
         if f"missing_{dimension}" in reasons
     )
+    if "unsupported_service_tier" in reasons:
+        missing += ("service_tier",)
     return CostResult(
         resolved.canonical_model,
         resolved.price.id,
@@ -903,6 +932,7 @@ def _cost_result(
         effective_at=at,
         missing_dimensions=missing,
         model_class=resolved.model_class,
+        applied_rate=applied_rate,
     )
 
 

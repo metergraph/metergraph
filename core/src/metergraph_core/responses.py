@@ -7,16 +7,13 @@ read, so nothing downstream sees content the response carried.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, Callable, Mapping
 
-from .catalog import CostResult, ModelUsage, _coerce_datetime, _supports_flex
+from .catalog import CostResult, ModelUsage, _coerce_datetime
 from .loader import LoadedCatalog, load_catalog
-
-_STANDARD_TIERS = frozenset({"default", "standard", "standard_only", "auto", "on_demand"})
-_BATCH_TIER = "batch"
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,9 +307,9 @@ def cost_from_response(
     A streamed call is costed from its final response or final usage chunk.
     Fees outside token usage, such as web search, are not included.
     ``service_tier`` overrides the tier the response reports, for responses
-    that do not state it, such as an OpenAI batch output line. A tier other
-    than standard, batch, or supported OpenAI/Google Flex turns the result
-    ``partial`` with ``service_tier`` missing.
+    that do not state it, such as an OpenAI batch output line. A tier without
+    a supported catalog rate turns the result ``partial`` with
+    ``service_tier`` missing.
     """
     data = _as_mapping(response)
     if format is not None and format not in _READERS:
@@ -323,7 +320,7 @@ def cost_from_response(
     facts = _READERS[detected](data)
     when = at if at is not None else facts.at or datetime.now(timezone.utc)
     model_id = _text(model) or facts.model
-    tier = (_text(service_tier) or facts.service_tier or "").lower() or None
+    tier = _text(service_tier) or facts.service_tier
     if model_id is None:
         return CostResult(
             None,
@@ -335,12 +332,11 @@ def cost_from_response(
             missing_dimensions=("model",),
         )
     loaded = catalog if catalog is not None else _bundled_catalog()
-    batch = tier == _BATCH_TIER
 
     def cost(**usage: Any) -> CostResult:
         return loaded.calculate_cost(
             model=model_id,
-            usage=ModelUsage(**usage, batch=batch, service_tier=tier),
+            usage=ModelUsage(**usage, service_tier=tier),
             at=when,
             channel=channel,
             provider=provider,
@@ -350,12 +346,4 @@ def cost_from_response(
     usage = dict(facts.usage)
     if facts.input_includes_cache:
         usage["input_tokens"] = _native_input_tokens(usage, cost)
-    result = cost(**usage)
-    priority_priced = tier in ("priority", "fast") and "unsupported_service_tier" not in result.reasons
-    if tier is None or tier in _STANDARD_TIERS or batch or (tier == "flex" and _supports_flex(result.price)) or priority_priced or result.status == "unpriced":
-        return result
-    return replace(
-        result,
-        status="partial",
-        missing_dimensions=tuple(dict.fromkeys((*result.missing_dimensions, "service_tier"))),
-    )
+    return cost(**usage)

@@ -4,6 +4,7 @@ CatalogSnapshot."""
 import copy
 import hashlib
 import json
+import os
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
@@ -35,6 +36,9 @@ from .families import ModelFamily, common_family, parse_model_families
 from .retrieval import RetrievalCatalog, RetrievalCostResult, RetrievalPrice
 
 DEFAULT_CATALOG_PATH = Path(__file__).parent / "data" / "prices.yaml"
+# Names a catalog file that load_catalog() reads instead of the bundled one
+# when called without a path.
+CATALOG_PATH_ENV = "METERGRAPH_PRICE_CATALOG_PATH"
 _PROVIDER_SYNONYMS = {"bedrock": ("aws-bedrock", "aws")}
 
 
@@ -556,21 +560,23 @@ def parse_catalog(
                     f"{canonical}: invalid batch_cache_write_1h_per_mtok "
                     f"{batch_cache_write_1h!r}"
                 )
-            priority = (price.get("rules") or {}).get("priority")
-            if priority is not None:
-                if not isinstance(priority, Mapping):
-                    raise CatalogError(f"{canonical}: priority rates must be a mapping")
-                _date(priority.get("effective_from"), field="priority.effective_from", model=canonical)
+            for tier in ("priority", "deferred"):
+                rates = (price.get("rules") or {}).get(tier)
+                if rates is None:
+                    continue
+                if not isinstance(rates, Mapping):
+                    raise CatalogError(f"{canonical}: {tier} rates must be a mapping")
+                _date(rates.get("effective_from"), field=f"{tier}.effective_from", model=canonical)
                 for field in ("input_per_mtok", "output_per_mtok", "cache_read_per_mtok",
                               "cache_write_5m_per_mtok", "cache_write_1h_per_mtok"):
-                    if field not in priority and field not in ("input_per_mtok", "output_per_mtok"):
+                    if field not in rates and field not in ("input_per_mtok", "output_per_mtok"):
                         continue
-                    value = _decimal(priority.get(field))
+                    value = _decimal(rates.get(field))
                     if value is None or not value.is_finite() or value < 0:
-                        raise CatalogError(f"{canonical}: invalid priority {field}")
-                limit = priority.get("max_input_tokens")
+                        raise CatalogError(f"{canonical}: invalid {tier} {field}")
+                limit = rates.get("max_input_tokens")
                 if limit is not None and (type(limit) is not int or limit <= 0):
-                    raise CatalogError(f"{canonical}: invalid priority max_input_tokens")
+                    raise CatalogError(f"{canonical}: invalid {tier} max_input_tokens")
             prices.append(
                 Price(
                     id=f"{canonical}:{channel}:{region}:{_id_date(effective_from)}",
@@ -764,14 +770,74 @@ def _build_loaded_catalog(
 def load_catalog(
     path: str | Path | None = None, *, region: str = "global"
 ) -> LoadedCatalog:
-    """Load a catalog file. ``content_hash`` is the SHA-256 of its bytes."""
-    resolved = Path(path) if path is not None else DEFAULT_CATALOG_PATH
+    """Load a catalog file. ``content_hash`` is the SHA-256 of its bytes.
+
+    Without ``path``, a ``METERGRAPH_PRICE_CATALOG_PATH`` environment
+    variable names the file to load instead of the bundled catalog, so a
+    process can read exactly the reviewed catalog it was handed. An explicit
+    ``path`` always wins. A set variable that is blank, unreadable or invalid
+    raises ``CatalogError``; it never falls back to the bundled catalog."""
+    if path is not None:
+        resolved = Path(path)
+    else:
+        override = os.environ.get(CATALOG_PATH_ENV)
+        if override is None:
+            resolved = DEFAULT_CATALOG_PATH
+        else:
+            return _load_catalog_override(override, region=region)
     content = resolved.read_bytes()
     return _build_loaded_catalog(
         yaml.safe_load(content),
         content_hash=hashlib.sha256(content).hexdigest(),
         region=region,
     )
+
+
+def _override_shape_problem(document: Any) -> str | None:
+    """Why an override file's model entries, aliases or prices are not the
+    mappings and lists the catalog parser reads, or None. Only the override
+    is checked here, so its failures stay a ``CatalogError`` that names the
+    variable; a missing models list is left for the parser to report."""
+    if not isinstance(document, dict) or not isinstance(document.get("models"), list):
+        return None
+    for entry in document["models"]:
+        if not isinstance(entry, dict):
+            return "model entry must be a mapping"
+        for field in ("aliases", "prices"):
+            value = entry.get(field)
+            if value is not None and (
+                not isinstance(value, list)
+                or not all(isinstance(item, dict) for item in value)
+            ):
+                return f"{entry.get('canonical_id')}: {field} must be a list of mappings"
+    return None
+
+
+def _load_catalog_override(value: str, *, region: str) -> LoadedCatalog:
+    """The catalog ``CATALOG_PATH_ENV`` names, validated as any catalog
+    file is, with every failure reported against the variable."""
+    if not value.strip():
+        raise CatalogError(f"{CATALOG_PATH_ENV} is set but blank")
+    resolved = Path(value)
+    try:
+        content = resolved.read_bytes()
+        document = yaml.safe_load(content)
+    # ValueError: a path with an embedded NUL, or bytes that do not decode.
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise CatalogError(
+            f"{CATALOG_PATH_ENV} names {str(resolved)!r}, which cannot be loaded: {exc}"
+        ) from exc
+    problem = _override_shape_problem(document)
+    if problem is not None:
+        raise CatalogError(f"{CATALOG_PATH_ENV} names {str(resolved)!r}: {problem}")
+    try:
+        return _build_loaded_catalog(
+            document,
+            content_hash=hashlib.sha256(content).hexdigest(),
+            region=region,
+        )
+    except ValueError as exc:
+        raise CatalogError(f"{CATALOG_PATH_ENV} names {str(resolved)!r}: {exc}") from exc
 
 
 def load_catalog_document(

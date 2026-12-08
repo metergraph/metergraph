@@ -1729,6 +1729,31 @@ def test_gpt56_sol_direct_correction_effective_2026_08_21_keeps_long_context():
     assert long_context.cost_usd == expected.quantize(Decimal("0.00000001"))
 
 
+def test_gpt56_sol_uses_first_verified_post_promotion_rate():
+    prior = SNAPSHOT.resolve_price(
+        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-11-21")
+    )
+    unknown = SNAPSHOT.resolve_price(
+        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-12-01")
+    )
+    current = SNAPSHOT.resolve_price(
+        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-12-02")
+    )
+    assert prior is not None and current is not None
+    assert prior.price.input_per_mtok == Decimal("4.00")
+    assert unknown is None
+    assert current.price.input_per_mtok == Decimal("5.00")
+
+
+def test_gpt6_astra_law_long_context_applies_from_first_verified_row():
+    result = SNAPSHOT.cost(
+        provider="openai", model="gpt-6-astra-law", at=_at("2026-11-04"),
+        input_tokens=300_000, output_tokens=100_000,
+    )
+    assert result.status == "priced"
+    assert result.cost_usd == Decimal("13.50000000")
+
+
 def test_gemini36_flash_gateway_promo_reverts_on_2027_boundary():
     prior = _gateway("google/gemini-3.6-flash", "2026-09-01")
     promo = _gateway("google/gemini-3.6-flash", "2026-12-31")
