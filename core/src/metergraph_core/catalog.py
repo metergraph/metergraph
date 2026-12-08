@@ -912,6 +912,8 @@ def _cost_result(
     partial = bool(reasons)
     if resolved.ended:
         reasons = [PRICE_ENDED] + reasons
+    if resolved.rules.get("rate_unverified"):
+        reasons = ["rate_unverified"] + reasons
     missing += tuple(
         dimension
         for dimension in ("input_tokens", "output_tokens")

@@ -773,30 +773,18 @@ def validate_model_registry(
                 f"{route.id}: pricing resolves canonical model {canonical!r}, "
                 f"expected {route.canonical_id!r}"
             )
-        channel_prices = [
-            price for price in (catalog_model or {}).get("prices", [])
-            if price.get("channel") == route.pricing_channel
-        ]
         active_channel = any(
-            date.fromisoformat(str(price.get("effective_from")))
+            price.get("channel") == route.pricing_channel
+            and date.fromisoformat(str(price.get("effective_from")))
             <= validation_time.date()
             and (
                 price.get("effective_to") is None
                 or validation_time.date()
                 < date.fromisoformat(str(price["effective_to"]))
             )
-            for price in channel_prices
+            for price in (catalog_model or {}).get("prices", [])
         )
-        # A bounded gap leaves calls unpriced without removing the route.
-        bounded_gap = any(
-            before.get("region", "global") == after.get("region", "global")
-            and before.get("effective_to") is not None
-            and date.fromisoformat(str(before["effective_to"])) <= validation_time.date()
-            < date.fromisoformat(str(after["effective_from"]))
-            for before in channel_prices
-            for after in channel_prices
-        )
-        if not active_channel and not bounded_gap:
+        if not active_channel:
             raise ModelRegistryError(
                 f"{route.id}: no price for pricing channel "
                 f"{route.pricing_channel!r}"

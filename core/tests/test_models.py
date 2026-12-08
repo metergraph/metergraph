@@ -440,26 +440,6 @@ def test_bundled_registry_routes_resolve_in_pricing_catalog():
     validate_model_registry(load_model_registry(), load_catalog())
 
 
-@pytest.mark.parametrize("mutation", ["different_region", "no_future_price"])
-def test_registry_requires_same_region_prices_on_both_sides_of_gap(mutation):
-    catalog = load_catalog()
-    sol = next(
-        model for model in catalog.document["models"]
-        if model["canonical_id"] == "openai/gpt-5.6-sol"
-    )
-    successor = next(
-        price for price in sol["prices"]
-        if price["channel"] == "openai-api"
-        and price["effective_from"] == "2026-12-02"
-    )
-    if mutation == "different_region":
-        successor["region"] = "us-west-2"
-    else:
-        sol["prices"].remove(successor)
-    with pytest.raises(ModelRegistryError, match="no price for pricing channel"):
-        validate_model_registry(load_model_registry(), catalog)
-
-
 def test_glm_5_3_flash_is_a_priced_gateway_candidate():
     registry = load_model_registry()
     route = registry.route("default:zai/glm-5.3-flash")
