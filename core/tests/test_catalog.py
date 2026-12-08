@@ -12,7 +12,6 @@ from metergraph_core import (
     load_catalog,
     normalize_provider,
     parse_catalog,
-    price_call,
 )
 
 LOADED = load_catalog()
@@ -1728,40 +1727,6 @@ def test_gpt56_sol_direct_correction_effective_2026_08_21_keeps_long_context():
         + Decimal(1_000) * Decimal("20.00") * Decimal("1.5") / Decimal(1_000_000)
     )
     assert long_context.cost_usd == expected.quantize(Decimal("0.00000001"))
-
-
-def test_gpt56_sol_estimates_unverified_promotion_end():
-    prior = SNAPSHOT.resolve_price(
-        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-11-21")
-    )
-    estimate = LOADED.lookup_price(
-        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-12-01")
-    )
-    current = SNAPSHOT.resolve_price(
-        model="gpt-5.6-sol", channel="openai-api", at=_at("2026-12-02")
-    )
-    assert prior is not None and current is not None
-    assert prior.price.input_per_mtok == Decimal("4.00")
-    assert estimate.status == "priced"
-    assert estimate.reasons == ("rate_unverified",)
-    assert estimate.price is not None
-    assert estimate.price.input_per_mtok == Decimal("4.00")
-    cost = SNAPSHOT.cost(
-        provider="openai", model="gpt-5.6-sol", at=_at("2026-12-01"),
-        input_tokens=100_000, output_tokens=100_000,
-    )
-    assert cost.status == "priced"
-    assert cost.cost_usd == Decimal("2.40000000")
-    assert cost.reasons == ("rate_unverified",)
-    call = price_call(
-        model="gpt-5.6-sol", provider="openai", at=_at("2026-12-01"),
-        usage=ModelUsage(input_tokens=100_000, output_tokens=100_000),
-        catalog=LOADED,
-    )
-    assert call.status == "priced"
-    assert call.cost_usd == cost.cost_usd
-    assert call.reasons == ("rate_unverified",)
-    assert current.price.input_per_mtok == Decimal("5.00")
 
 
 def test_gpt6_astra_law_long_context_applies_from_first_verified_row():

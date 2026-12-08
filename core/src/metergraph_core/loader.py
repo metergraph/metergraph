@@ -246,8 +246,7 @@ class LoadedCatalog:
             resolved.price,
             when,
             missing,
-            (("rate_unverified",) if resolved.rules.get("rate_unverified") else ())
-            + ((PRICE_ENDED,) if resolved.ended else ()),
+            (PRICE_ENDED,) if resolved.ended else (),
         )
 
     def _explain(self, model, channel, provider, at, region, missing):
