@@ -787,15 +787,14 @@ def validate_model_registry(
             )
             for price in channel_prices
         )
-        # A documented gap between two price windows does not remove the
-        # execution route; calls in that interval remain unpriced.
+        # A bounded gap leaves calls unpriced without removing the route.
         bounded_gap = any(
-            price.get("effective_to") is not None
-            and date.fromisoformat(str(price["effective_to"])) <= validation_time.date()
-            for price in channel_prices
-        ) and any(
-            date.fromisoformat(str(price["effective_from"])) > validation_time.date()
-            for price in channel_prices
+            before.get("region", "global") == after.get("region", "global")
+            and before.get("effective_to") is not None
+            and date.fromisoformat(str(before["effective_to"])) <= validation_time.date()
+            < date.fromisoformat(str(after["effective_from"]))
+            for before in channel_prices
+            for after in channel_prices
         )
         if not active_channel and not bounded_gap:
             raise ModelRegistryError(
