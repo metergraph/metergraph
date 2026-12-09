@@ -1105,3 +1105,15 @@ def test_identity_only_model_does_not_satisfy_an_executable_route_reference(grou
     value[group][0]['routes'].append('example/archive')
     with pytest.raises(ModelRegistryError, match='unknown route'):
         parse_model_registry(value)
+
+
+def test_open_weight_identities_do_not_imply_hosted_api_routes():
+    registry = load_model_registry()
+    for model_id in (
+        "alibaba/qwen3.8-27b", "alibaba/qwen3.5-9b",
+        "thinkingmachines/inkling-2-mini",
+    ):
+        model = registry.models[model_id]
+        assert model.display_name
+        assert model.routes == ()
+    assert registry.models["alibaba/qwen3.8-27b"] != registry.models["alibaba/qwen3.8-flash"]

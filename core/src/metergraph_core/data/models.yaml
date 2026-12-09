@@ -537,6 +537,26 @@ models:
     pricing_channel: vercel-ai-gateway
     execution_profiles:
     - default
+# Open-weight identities only. Training and serving require a separate host;
+# no API route or per-token price is implied by these entries.
+# https://huggingface.co/Qwen/Qwen3.8-27B
+- canonical_id: alibaba/qwen3.8-27b
+  display_name: Qwen 3.8 27B
+  released: '2026-08-14'
+  publisher: alibaba
+  routes: []
+# https://huggingface.co/Qwen/Qwen3.5-9B
+- canonical_id: alibaba/qwen3.5-9b
+  display_name: Qwen 3.5 9B
+  released: '2026-03-02'
+  publisher: alibaba
+  routes: []
+# https://thinkingmachines.ai/model-card/inkling-2-mini/
+- canonical_id: thinkingmachines/inkling-2-mini
+  display_name: Inkling 2 Mini
+  released: '2026-11-20'
+  publisher: thinkingmachines
+  routes: []
 - canonical_id: alibaba/qwen3.8-flash
   display_name: Qwen 3.8 Flash
   publisher: alibaba
