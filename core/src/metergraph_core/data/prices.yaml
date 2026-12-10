@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-08.1"
+version: "2026-12-09.1"
 currency: USD
-pricing_verified_at: "2026-12-02"
+pricing_verified_at: "2026-12-09"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -773,6 +773,7 @@ models:
       - channel: openai-api
         region: global
         effective_from: "2026-08-21"
+        effective_to: "2026-12-09"
         input_per_mtok: 4.00
         output_per_mtok: 20.00
         cache_read_per_mtok: 0.40
@@ -793,6 +794,32 @@ models:
             cache_write_5m_per_mtok: 10.0
             cache_write_1h_per_mtok: 20.0
         source_url: https://developers.openai.com/api/docs/models/gpt-5.6-sol
+      # First verified standard rate after the promotion, not the date it ended.
+      - channel: openai-api
+        region: global
+        effective_from: "2026-12-09"
+        input_per_mtok: 5.00
+        output_per_mtok: 30.00
+        cache_read_per_mtok: 0.50
+        cache_write_5m_per_mtok: 6.25
+        batch_input_per_mtok: 2.50
+        batch_output_per_mtok: 15.00
+        batch_cache_read_per_mtok: 0.25
+        batch_cache_write_5m_per_mtok: 3.125
+        rules:
+          input_includes_cache_read: true
+          long_context:
+            threshold: 272000
+            input_multiplier: 2
+            output_multiplier: 1.5
+          priority:
+            effective_from: '2026-12-09'
+            input_per_mtok: 10.0
+            output_per_mtok: 60.0
+            cache_read_per_mtok: 1.0
+            cache_write_5m_per_mtok: 12.5
+            cache_write_1h_per_mtok: 25.0
+        source_url: https://developers.openai.com/api/docs/pricing
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-07-09"
@@ -10920,6 +10947,21 @@ models:
         input_per_mtok: 0.37
         output_per_mtok: 1.25
         cache_read_per_mtok: 0.075
+        source_url: https://docs.z.ai/guides/overview/pricing
+  - canonical_id: zai/glm-5.4
+    publisher: zai
+    aliases:
+      - {provider: zai, alias: glm-5.4, channel: zai-api}
+      - {provider: unknown, alias: glm-5.4, channel: zai-api}
+      - {provider: litellm, alias: glm-5.4, channel: zai-api}
+    prices:
+      # First verified Z.ai rate, not its launch date.
+      - channel: zai-api
+        region: global
+        effective_from: "2026-12-09"
+        input_per_mtok: 1.4
+        output_per_mtok: 4.4
+        cache_read_per_mtok: 0.26
         source_url: https://docs.z.ai/guides/overview/pricing
   - canonical_id: zai/glm-5v-turbo
     publisher: zai
