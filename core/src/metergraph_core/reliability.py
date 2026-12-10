@@ -10,6 +10,8 @@ import json
 from collections.abc import Mapping
 from typing import Any, Literal
 
+from .retrieval import _search_item_kind
+
 
 @dataclass(frozen=True)
 class ModelReliability:
@@ -85,7 +87,7 @@ def _classify_native(*, provider: str | None = None, response: Any = None,
             for item in output:
                 kind = _get(item, 'type')
                 content = _get(item, 'content')
-                if kind == 'web_search_call' and _get(item, 'status') == 'completed':
+                if _search_item_kind(item, 'responses') == 'call' and _get(item, 'status') == 'completed':
                     continue
                 inspected.append((kind == 'message' and isinstance(content, (list, tuple))
                                   and bool(content) and all(_get(part, 'type') in {'output_text', 'refusal'} for part in content))

@@ -122,3 +122,25 @@ def test_verified_recorded_policy_error(changes, expected):
     assert result.refused is expected
     if expected is True:
         assert result.availability == 'available'
+
+
+def test_native_search_item_recognition_is_separate_from_execution_and_billing():
+    from metergraph_core.retrieval import _search_item_kind as search_item_kind
+    for api, item, expected in [
+        ('responses', {'type': 'web_search_call', 'status': 'completed'}, 'call'),
+        ('responses', {'type': 'web_search_call', 'status': 'in_progress'}, 'call'),
+        ('responses', {'type': 'search_results', 'results': []}, 'result'),
+        ('messages', {'type': 'server_tool_use', 'name': 'web_search'}, 'call'),
+        ('messages', {'type': 'web_search_tool_result', 'content': []}, 'result'),
+        ('interactions', {'type': 'google_search_call'}, 'call'),
+        ('interactions', {'type': 'google_search_result'}, 'result'),
+        ('messages', {'type': 'server_tool_use', 'name': 'code_execution'}, None),
+        ('messages', {'type': 'tool_use', 'name': 'web_search'}, None),
+        ('responses', {'type': 'google_search_call'}, None),
+        ('interactions', {'type': 'web_search_call'}, None),
+        ('responses', {'type': 'web_search'}, None),
+        ('responses', {'tools': [{'type': 'web_search'}]}, None),
+        ('responses', {'type': 'unknown_item'}, None),
+        ('responses', None, None),
+    ]:
+        assert search_item_kind(item, api) == expected
