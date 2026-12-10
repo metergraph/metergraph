@@ -12,6 +12,7 @@ from .providers import model_identity
 from .providers.anthropic import rejected_without_usage
 from .providers.google import rejected_without_usage as google_rejected_without_usage
 from .responses import _as_mapping, _bundled_catalog, _first, cost_from_response, response_format, _native_input_tokens
+from .retrieval import _search_item_kind
 
 _ZERO = Decimal('0')
 
@@ -222,7 +223,7 @@ def response_retrieval_usage(response: Any, *, format: str | None = None) -> tup
     if detected == 'openai.responses':
         output = data.get('output')
         if isinstance(output, list):
-            count = sum(1 for item in output if isinstance(item, Mapping) and item.get('type') == 'web_search_call')
+            count = sum(1 for item in output if isinstance(item, Mapping) and _search_item_kind(item, 'responses') == 'call')
             if count:
                 return (RetrievalUsage('web_search', count),)
     return ()

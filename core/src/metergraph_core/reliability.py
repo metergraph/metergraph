@@ -10,6 +10,8 @@ import json
 from collections.abc import Mapping
 from typing import Any, Literal
 
+from .retrieval import _search_item_kind
+
 
 @dataclass(frozen=True)
 class ModelReliability:
@@ -85,6 +87,8 @@ def _classify_native(*, provider: str | None = None, response: Any = None,
             for item in output:
                 kind = _get(item, 'type')
                 content = _get(item, 'content')
+                if _search_item_kind(item, 'responses') == 'call' and _get(item, 'status') == 'completed':
+                    continue
                 inspected.append((kind == 'message' and isinstance(content, (list, tuple))
                                   and bool(content) and all(_get(part, 'type') in {'output_text', 'refusal'} for part in content))
                                  or kind in {'function_call', 'reasoning'})
@@ -206,6 +210,11 @@ def classify_recorded_call(row: Mapping[str, Any]) -> ModelReliability:
     signal = signal if isinstance(signal, bool) else None
     received = row.get('response_received')
     received = received if isinstance(received, bool) else None
+    # Capture verified the policy error before discarding its text.
+    if (signal is True and received is True
+            and isinstance(row.get('provider'), str) and row['provider'].lower() == 'meta'
+            and native.http_status_code == 403 and row.get('error_code') == 'user_blocked'):
+        return ModelReliability(403, 'available', True)
     if native.refused is True or native.availability == 'unavailable':
         return native
     if received is not None or signal is not None:
