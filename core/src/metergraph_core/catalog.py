@@ -404,6 +404,9 @@ class CostResult:
     model_class: str | None = None
     # Catalog rate schedule used, not a provider-reported service tier.
     applied_rate: AppliedRate | None = None
+    image_cost_components: Mapping[str, Decimal] | None = None
+    image_usage_effective: Mapping[str, int] | None = None
+    image_usage_inferred: tuple[str, ...] = ()
 
     @property
     def model_id(self) -> str | None:
@@ -431,6 +434,11 @@ class ModelUsage:
     batch: bool = False
     # Actual provider-reported tier, never the requested preference.
     service_tier: str | None = None
+    image_operation: str | None = None
+    input_text_tokens: int | None = None
+    input_image_tokens: int | None = None
+    output_text_tokens: int | None = None
+    output_image_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -895,6 +903,63 @@ def _cost_result(
 ) -> CostResult:
     """Cost ``usage`` against a resolved price. Every token entry point builds
     its result here, so all of them compute and report identically."""
+    image_rates = resolved.rules.get("image_token_rates")
+    if image_rates is not None:
+        def unavailable(reason: str) -> CostResult:
+            return CostResult(resolved.canonical_model, None, None, "unpriced", (reason,),
+                              effective_at=at, model_class=resolved.model_class)
+        if not isinstance(image_rates, Mapping) or missing or resolved.ended:
+            return unavailable("image_price_unavailable")
+        if usage.image_operation not in {"images.generate", "images.edit"}:
+            return unavailable("image_operation_unsupported")
+        if usage.batch or usage.service_tier not in (None, "standard", "default"):
+            return unavailable("image_service_tier_unsupported")
+        cache_counts = (usage.cache_read_tokens, usage.cache_write_tokens,
+                        usage.cache_write_5m_tokens, usage.cache_write_1h_tokens)
+        if any(value not in (None, 0) for value in cache_counts):
+            return unavailable("image_cache_usage_unsupported")
+        inferred = ()
+        output_text, output_image = usage.output_text_tokens, usage.output_image_tokens
+        if output_text is None and output_image is None and resolved.rules.get("image_output_only") is True:
+            output_text, output_image = 0, usage.output_tokens
+            inferred = ("output_text_tokens", "output_image_tokens")
+        counts = (usage.input_text_tokens, usage.input_image_tokens, output_text, output_image)
+        totals = (usage.input_tokens, usage.output_tokens)
+        if any(type(v) is not int or v < 0 or v > 2**63 - 1 for v in (*counts, *totals)):
+            return unavailable("image_usage_incomplete")
+        if counts[0] + counts[1] != totals[0] or counts[2] + counts[3] != totals[1]:
+            return unavailable("image_usage_inconsistent")
+        try:
+            if image_rates.get("output_text") is None and counts[2] != 0:
+                return unavailable("image_text_output_rate_unavailable")
+            rates = tuple(Decimal(0) if image_rates[key] is None and counts[index] == 0
+                          else Decimal(str(image_rates[key]))
+                          for index, key in enumerate(("input_text", "input_image", "output_text", "output_image")))
+            if any(not rate.is_finite() or rate < 0 for rate in rates):
+                return unavailable("image_rate_invalid")
+        except (KeyError, ValueError, ArithmeticError):
+            return unavailable("image_rate_invalid")
+        raw = [Decimal(count) * rate / _MILLION for count, rate in zip(counts, rates)]
+        total = sum(raw).quantize(_COST_QUANTUM, rounding=ROUND_HALF_UP)
+        parts = [part.quantize(_COST_QUANTUM, rounding=ROUND_HALF_UP) for part in raw]
+        residue = total - sum(parts)
+        for index in sorted(range(4), key=lambda index: parts[index], reverse=True):
+            adjustment = max(residue, -parts[index])
+            parts[index] += adjustment
+            residue -= adjustment
+            if residue == 0:
+                break
+        image_components = MappingProxyType(dict(zip(
+            ("input_text", "input_image", "output_text", "output_image"), parts)))
+        components = CostComponents(parts[0] + parts[1], parts[2] + parts[3], Decimal(0), Decimal(0))
+        return CostResult(resolved.canonical_model, resolved.price.id, total, "priced", (),
+                          components=components, publisher=resolved.price.publisher,
+                          price=resolved.price, currency=resolved.price.currency, effective_at=at,
+                          model_class=resolved.model_class, applied_rate="standard",
+                          image_cost_components=image_components,
+                          image_usage_effective=MappingProxyType(dict(zip(
+                              ("input_text_tokens", "input_image_tokens", "output_text_tokens", "output_image_tokens"), counts))),
+                          image_usage_inferred=inferred)
     cost, reasons, components, applied_rate = _price_tokens(
         resolved.price,
         resolved.rules,

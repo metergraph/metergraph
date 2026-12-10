@@ -6,7 +6,7 @@ from decimal import Decimal
 import re
 from typing import Any, Mapping, Sequence
 
-from .catalog import CostComponents, CostResult, ModelUsage, direct_channel_for_provider, normalize_provider
+from .catalog import CostComponents, CostResult, ModelUsage, _coerce_datetime, direct_channel_for_provider, normalize_provider
 from .loader import LoadedCatalog
 from .providers import model_identity
 from .providers.anthropic import rejected_without_usage
@@ -298,6 +298,27 @@ def price_call_from_record(
     if agent:
         channel = 'perplexity-agent-api'
     tier = row.get('service_tier')
+    if row.get('endpoint') in {'images.generate', 'images.edit'}:
+        when = _coerce_datetime(when)
+        dimensions = row.get('image_usage')
+        dimensions = dimensions if isinstance(dimensions, Mapping) else {}
+        selected = loaded.lookup_price(model=model, provider=provider, channel='openai-api', region=region, at=when)
+        unsupported = (provider != 'openai' or row.get('image_origin') != 'openai-api' or selected.price is None
+                       or 'image_token_rates' not in selected.price.rules)
+        incomplete = (row.get('usage_complete') is False or row.get('stream') is True
+                      or row.get('error') is True or row.get('status') in {'error', 'failed', 'abandoned'})
+        if unsupported or incomplete:
+            reason = 'image_pricing_unsupported' if unsupported else 'image_usage_incomplete'
+            token_cost = CostResult(None, None, None, 'unpriced', (reason,), effective_at=when)
+        else:
+            token_cost = loaded.calculate_cost(model=model, provider=provider, channel='openai-api', region=region, at=when,
+                usage=ModelUsage(input_tokens=row.get('input_tokens'), output_tokens=row.get('output_tokens'),
+                    cache_read_tokens=row.get('cache_read_tokens'), cache_write_tokens=row.get('cache_write_tokens'),
+                    cache_write_5m_tokens=row.get('cache_write_5m_tokens'), cache_write_1h_tokens=row.get('cache_write_1h_tokens'),
+                    batch=row.get('batch') is True, service_tier=tier, image_operation=row.get('endpoint'),
+                    input_text_tokens=dimensions.get('input_text_tokens'), input_image_tokens=dimensions.get('input_image_tokens'),
+                    output_text_tokens=dimensions.get('output_text_tokens'), output_image_tokens=dimensions.get('output_image_tokens')))
+        return compose_call_cost(token_cost, catalog=loaded, provider=provider, region=region)
     if token_cost is None or token_cost.effective_at is None or agent or identity_changed or tier is not None:
         values = {key: row.get(key) for key in ('input_tokens', 'output_tokens', 'cache_read_tokens',
             'cache_write_tokens', 'cache_write_5m_tokens', 'cache_write_1h_tokens')}
