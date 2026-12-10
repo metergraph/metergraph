@@ -804,6 +804,8 @@ models:
         cache_write_5m_per_mtok: 6.25
         batch_input_per_mtok: 2.50
         batch_output_per_mtok: 15.00
+        batch_cache_read_per_mtok: 0.25
+        batch_cache_write_5m_per_mtok: 3.125
         rules:
           input_includes_cache_read: true
           long_context:

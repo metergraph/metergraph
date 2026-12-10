@@ -1706,6 +1706,19 @@ def test_gpt56_sol_direct_and_gateway_channels_price_independently():
     assert "varies_by_provider" not in direct.price.rules
 
 
+def test_gpt56_sol_batch_cache_uses_published_batch_rates():
+    result = SNAPSHOT.cost(
+        provider="openai", model="gpt-5.6-sol", at=_at("2026-12-09"),
+        input_tokens=200_000, output_tokens=0,
+        cache_read_tokens=100_000, cache_write_5m_tokens=100_000,
+        batch=True,
+    )
+    assert result.status == "priced"
+    assert result.components.cache_read_usd == Decimal("0.025")
+    assert result.components.cache_write_usd == Decimal("0.3125")
+    assert result.cost_usd == Decimal("0.33750000")
+
+
 def test_gpt56_sol_direct_correction_effective_2026_08_21_keeps_long_context():
     before = SNAPSHOT.resolve_price(
         model="gpt-5.6-sol", channel="openai-api", at=_at("2026-08-20")
