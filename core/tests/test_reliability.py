@@ -92,3 +92,33 @@ def test_recorded_call_evidence(row, expected):
     from metergraph_core import classify_recorded_call
     result = classify_recorded_call(row)
     assert (result.http_status_code,result.availability,result.refused) == expected
+
+
+@pytest.mark.parametrize('prefix,expected', [
+    ([{'type':'web_search_call','status':'completed'}], False),
+    ([{'type':'web_search_call','status':'in_progress'}], None),
+    ([{'type':'unknown_item'}], None),
+])
+def test_search_bookkeeping_does_not_hide_answer_assessment(prefix, expected):
+    answer = {'type':'message','content':[{'type':'output_text','text':'Example answer'}]}
+    assert classify_model_reliability(response={'status':'completed','output':prefix+[answer]}).refused is expected
+    assert classify_model_reliability(response={'status':'completed','output':prefix}).refused is None
+    refusal = {'type':'message','content':[{'type':'refusal','refusal':'Policy'}]}
+    assert classify_model_reliability(response={'status':'completed','output':prefix+[refusal]}).refused is True
+
+
+@pytest.mark.parametrize('changes,expected', [
+    ({}, True), ({'error_type':'Error'}, True), ({'provider':'Meta'}, True),
+    ({'provider':'openai'}, None), ({'http_status_code':401}, None),
+    ({'http_status_code':429}, None), ({'http_status_code':503}, None),
+    ({'error_code':'permission_denied'}, None), ({'response_received':None}, None),
+    ({'refusal_signal':None}, None), ({'refusal_signal':False}, None),
+])
+def test_verified_recorded_policy_error(changes, expected):
+    from metergraph_core import classify_recorded_call
+    row = {'provider':'meta','http_status_code':403,'error_code':'user_blocked',
+           'refusal_signal':True,'response_received':True}
+    result = classify_recorded_call({**row,**changes})
+    assert result.refused is expected
+    if expected is True:
+        assert result.availability == 'available'
