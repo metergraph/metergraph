@@ -28,7 +28,7 @@ def test_prices_yaml_parses():
     assert VERSION
     assert DOC["models"]
     assert LOADED.currency == "USD"
-    assert LOADED.pricing_verified_at.isoformat() == "2026-12-02"
+    assert LOADED.pricing_verified_at.isoformat() == "2026-12-11"
 
 
 def test_mai_thinking_global_standard_price_and_cache_split():
@@ -532,7 +532,7 @@ def test_jev_113_gateway_aliases_price_input_only_requests(provider, model):
     assert result.missing_dimensions == ()
 
 
-def test_deepseek_v4_1_flash_gateway_reprice_preserves_history_and_peak_windows():
+def test_deepseek_v4_1_flash_gateway_uses_published_rates_without_direct_api_discounts():
     before = SNAPSHOT.resolve_price(
         model="deepseek/deepseek-v4.1-flash",
         channel="vercel-ai-gateway",
@@ -558,8 +558,8 @@ def test_deepseek_v4_1_flash_gateway_reprice_preserves_history_and_peak_windows(
     assert before.price.output_per_mtok == Decimal("1.20")
     assert before.price.cache_read_per_mtok == Decimal("0.007")
     assert peak.status == off_peak.status == "priced"
-    assert peak.cost_usd == Decimal("0.75000000")
-    assert off_peak.cost_usd == Decimal("0.37500000")
+    assert peak.cost_usd == Decimal("1.50000000")
+    assert off_peak.cost_usd == Decimal("1.50000000")
 
 
 @pytest.mark.parametrize(
@@ -1704,6 +1704,19 @@ def test_gpt56_sol_direct_and_gateway_channels_price_independently():
     # Gateway's top-level rate is provider-dependent; the direct rate is exact.
     assert gateway.price.rules.get("varies_by_provider") is True
     assert "varies_by_provider" not in direct.price.rules
+
+
+def test_gpt56_sol_batch_cache_uses_published_batch_rates():
+    result = SNAPSHOT.cost(
+        provider="openai", model="gpt-5.6-sol", at=_at("2026-12-09"),
+        input_tokens=200_000, output_tokens=0,
+        cache_read_tokens=100_000, cache_write_5m_tokens=100_000,
+        batch=True,
+    )
+    assert result.status == "priced"
+    assert result.components.cache_read_usd == Decimal("0.025")
+    assert result.components.cache_write_usd == Decimal("0.3125")
+    assert result.cost_usd == Decimal("0.33750000")
 
 
 def test_gpt56_sol_direct_correction_effective_2026_08_21_keeps_long_context():
@@ -2964,3 +2977,14 @@ def test_particle_1_uses_published_standard_direct_rates():
     assert result.status == "priced"
     assert result.canonical_model == "particle/particle-1"
     assert result.cost_usd == Decimal("0.35300000")
+
+
+@pytest.mark.parametrize("at", ["2026-12-07T02:00:00+00:00", "2026-12-07T05:00:00+00:00", "2026-12-06T02:00:00+00:00"])
+def test_gateway_deepseek_flash_cache_rate_is_channel_specific(at):
+    result = LOADED.price(
+        model="deepseek/deepseek-v4.1-flash", channel="vercel-ai-gateway",
+        at=datetime.fromisoformat(at), input_tokens=1_000_000, output_tokens=0,
+        cache_read_tokens=1_000_000,
+    )
+    assert result.status == "priced"
+    assert result.cost_usd == Decimal("0.00700000")
