@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-09.1"
+version: "2026-12-11"
 currency: USD
-pricing_verified_at: "2026-12-09"
+pricing_verified_at: "2026-12-11"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -4241,17 +4241,12 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-10-19"
-        # Store Vercel's 2x peak rate; this rule restores its off-peak rate.
-        input_per_mtok: 0.15
-        output_per_mtok: 0.60
-        cache_read_per_mtok: 0.003
+        input_per_mtok: 0.30
+        output_per_mtok: 1.20
+        cache_read_per_mtok: 0.007
         rules:
           input_includes_cache_read: true
           varies_by_provider: true
-          off_peak_discount:
-            multiplier: 0.5
-            peak_hours_utc: [[1, 4], [6, 10]]
-            peak_weekdays_only: true
         source_url: https://ai-gateway.vercel.sh/v1/models
       # Displayed serverless billing rates take precedence over conflicting prose.
       - channel: fireworks-api

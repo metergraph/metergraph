@@ -28,7 +28,7 @@ def test_prices_yaml_parses():
     assert VERSION
     assert DOC["models"]
     assert LOADED.currency == "USD"
-    assert LOADED.pricing_verified_at.isoformat() == "2026-12-09"
+    assert LOADED.pricing_verified_at.isoformat() == "2026-12-11"
 
 
 def test_mai_thinking_global_standard_price_and_cache_split():
@@ -532,7 +532,7 @@ def test_jev_113_gateway_aliases_price_input_only_requests(provider, model):
     assert result.missing_dimensions == ()
 
 
-def test_deepseek_v4_1_flash_gateway_reprice_preserves_history_and_peak_windows():
+def test_deepseek_v4_1_flash_gateway_uses_published_rates_without_direct_api_discounts():
     before = SNAPSHOT.resolve_price(
         model="deepseek/deepseek-v4.1-flash",
         channel="vercel-ai-gateway",
@@ -558,8 +558,8 @@ def test_deepseek_v4_1_flash_gateway_reprice_preserves_history_and_peak_windows(
     assert before.price.output_per_mtok == Decimal("1.20")
     assert before.price.cache_read_per_mtok == Decimal("0.007")
     assert peak.status == off_peak.status == "priced"
-    assert peak.cost_usd == Decimal("0.75000000")
-    assert off_peak.cost_usd == Decimal("0.37500000")
+    assert peak.cost_usd == Decimal("1.50000000")
+    assert off_peak.cost_usd == Decimal("1.50000000")
 
 
 @pytest.mark.parametrize(
@@ -2977,3 +2977,14 @@ def test_particle_1_uses_published_standard_direct_rates():
     assert result.status == "priced"
     assert result.canonical_model == "particle/particle-1"
     assert result.cost_usd == Decimal("0.35300000")
+
+
+@pytest.mark.parametrize("at", ["2026-12-07T02:00:00+00:00", "2026-12-07T05:00:00+00:00", "2026-12-06T02:00:00+00:00"])
+def test_gateway_deepseek_flash_cache_rate_is_channel_specific(at):
+    result = LOADED.price(
+        model="deepseek/deepseek-v4.1-flash", channel="vercel-ai-gateway",
+        at=datetime.fromisoformat(at), input_tokens=1_000_000, output_tokens=0,
+        cache_read_tokens=1_000_000,
+    )
+    assert result.status == "priced"
+    assert result.cost_usd == Decimal("0.00700000")
