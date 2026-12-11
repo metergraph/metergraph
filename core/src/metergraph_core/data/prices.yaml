@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-09.1"
+version: "2026-12-11"
 currency: USD
-pricing_verified_at: "2026-12-09"
+pricing_verified_at: "2026-12-11"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
