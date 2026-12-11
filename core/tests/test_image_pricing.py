@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from metergraph_core import ModelUsage, load_catalog
+from metergraph_core import ModelUsage, ImageModelUsage, ImageCostResult, CostResult, load_catalog
 
 AT = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
 
 def test_direct_image_usage_is_priced_by_modality():
     catalog = load_catalog(region="global")
-    usage = ModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.edit",
+    usage = ImageModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.edit",
                        input_text_tokens=100, input_image_tokens=200,
                        output_text_tokens=0, output_image_tokens=2000)
     result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
@@ -22,8 +22,8 @@ def test_direct_image_usage_is_priced_by_modality():
 def test_missing_or_inconsistent_image_breakdown_never_gets_text_rate():
     catalog = load_catalog(region="global")
     for usage in (
-        ModelUsage(input_tokens=300, output_tokens=2000),
-        ModelUsage(input_tokens=300, output_tokens=2000, input_text_tokens=100,
+        ImageModelUsage(input_tokens=300, output_tokens=2000),
+        ImageModelUsage(input_tokens=300, output_tokens=2000, input_text_tokens=100,
                    input_image_tokens=201, output_text_tokens=0, output_image_tokens=2000),
     ):
         result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
@@ -37,7 +37,7 @@ def test_image_model_never_falls_back_to_text_pricing_for_unsupported_tier_or_ca
                 input_image_tokens=200, output_text_tokens=0, output_image_tokens=2000)
     for extra in ({"batch": True}, {"service_tier": "flex"}, {"cache_read_tokens": 10}):
         result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api",
-                                        at=AT, usage=ModelUsage(**base, **extra))
+                                        at=AT, usage=ImageModelUsage(**base, **extra))
         assert result.status == "unpriced" and result.cost_usd is None
 
 
@@ -67,7 +67,7 @@ def test_image_record_rejects_unknown_routes_errors_and_unrelated_models():
 
 def test_image_price_requires_explicit_direct_image_operation():
     catalog = load_catalog(region="global")
-    usage = ModelUsage(input_tokens=300, output_tokens=2000, input_text_tokens=100,
+    usage = ImageModelUsage(input_tokens=300, output_tokens=2000, input_text_tokens=100,
                        input_image_tokens=200, output_text_tokens=0, output_image_tokens=2000)
     result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
     assert result.status == "unpriced" and result.cost_usd is None
@@ -95,7 +95,7 @@ def test_image_rounding_never_creates_negative_cost_components():
     model['prices'][0]['rules']['image_token_rates'] = {key: 0.0051 for key in ('input_text', 'input_image', 'output_text', 'output_image')}
     model['prices'][0]['rules']['image_output_only'] = False
     catalog = load_catalog_document(document, region="global")
-    usage = ModelUsage(input_tokens=2, output_tokens=2, image_operation="images.edit", input_text_tokens=1,
+    usage = ImageModelUsage(input_tokens=2, output_tokens=2, image_operation="images.edit", input_text_tokens=1,
                        input_image_tokens=1, output_text_tokens=1, output_image_tokens=1)
     result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
     assert result.status == "priced"
@@ -105,7 +105,7 @@ def test_image_rounding_never_creates_negative_cost_components():
 
 def test_direct_image_output_total_is_inferred_only_when_model_contract_allows_it():
     catalog = load_catalog(region="global")
-    usage = ModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.generate",
+    usage = ImageModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.generate",
                        input_text_tokens=100, input_image_tokens=200)
     result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
     assert result.status == "priced" and result.cost_usd == Decimal("0.06210000")
@@ -116,7 +116,15 @@ def test_direct_image_output_total_is_inferred_only_when_model_contract_allows_i
 
 def test_unpriced_when_nonzero_text_output_rate_is_unavailable():
     catalog = load_catalog(region="global")
-    usage = ModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.generate",
+    usage = ImageModelUsage(input_tokens=300, output_tokens=2000, image_operation="images.generate",
                        input_text_tokens=100, input_image_tokens=200, output_text_tokens=1, output_image_tokens=1999)
     result = catalog.calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=usage)
     assert result.status == "unpriced" and result.cost_usd is None
+
+
+def test_text_usage_and_result_types_remain_free_of_image_fields():
+    from dataclasses import fields
+    assert not any(field.name.startswith("image_") or field.name in {"input_text_tokens", "input_image_tokens", "output_text_tokens", "output_image_tokens"} for field in fields(ModelUsage))
+    assert not any(field.name.startswith("image_") for field in fields(CostResult))
+    result = load_catalog().calculate_cost(model="gpt-image-2", provider="openai", channel="openai-api", at=AT, usage=ModelUsage(input_tokens=0, output_tokens=0))
+    assert result.status == "unpriced" and isinstance(result, ImageCostResult)
