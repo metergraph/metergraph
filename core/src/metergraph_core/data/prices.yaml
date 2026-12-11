@@ -2768,6 +2768,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3.5-flash-lite, channel: google-vertex-ai}
       - &gemini-flash-lite-latest-35
         {provider: google, alias: gemini-flash-lite-latest, channel: google-api, effective_from: "2026-07-21", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-lite-latest-35, alias: models/gemini-flash-lite-latest}
@@ -2796,6 +2797,22 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        output_per_mtok: 2.5
+        cache_read_per_mtok: .03
+        batch_input_per_mtok: 0.15
+        batch_output_per_mtok: 1.25
+        batch_cache_read_per_mtok: 0.015
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 0.15
+            output_per_mtok: 1.25
+            cache_read_per_mtok: 0.015
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-07-21"
@@ -2817,12 +2834,24 @@ models:
     publisher: google
     family: {id: google/gemini-pro, display_name: Gemini Pro}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-pro, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-pro, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-pro, channel: google-api}
       - {provider: google, alias: google/gemini-2.5-pro, channel: vercel-ai-gateway, rules: {"input_includes_cache_read": true, "input_includes_cache_write": true}}
       - {provider: litellm, alias: gemini-2.5-pro, channel: google-api}
       - {provider: unknown, alias: gemini-2.5-pro, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 1.25
+        output_per_mtok: 10
+        cache_read_per_mtok: .125
+        batch_input_per_mtok: 0.625
+        batch_output_per_mtok: 5
+        rules:
+          long_context: {threshold: 200000, input_multiplier: 2, output_multiplier: 1.5}
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-06-17"
@@ -2877,6 +2906,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash, display_name: Gemini Flash}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash, channel: google-api}
       - {provider: google, alias: google/models/gemini-2.5-flash, channel: google-api}
@@ -2889,6 +2919,15 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        output_per_mtok: 2.5
+        cache_read_per_mtok: .03
+        batch_input_per_mtok: 0.15
+        batch_output_per_mtok: 1.25
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-06-17"
@@ -2910,9 +2949,16 @@ models:
   - canonical_id: google/gemini-2.5-flash-image
     publisher: google
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash-image, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash-image, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash-image, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        # Text and image output have different rates; aggregate output tokens cannot select one.
+        source_url: https://cloud.google.com/model-garden/pricing
       # Google shut this model down on 2026-10-02 and now states its output
       # price per image, which no token rate can express.
       - channel: google-api
@@ -2927,12 +2973,22 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash-lite, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash-lite, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash-lite, channel: google-api}
       - {provider: google, alias: google/gemini-2.5-flash-lite, channel: vercel-ai-gateway, rules: {"input_includes_cache_read": true, "input_includes_cache_write": true}}
       - {provider: litellm, alias: gemini-2.5-flash-lite, channel: google-api}
       - {provider: unknown, alias: gemini-2.5-flash-lite, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .1
+        output_per_mtok: .4
+        cache_read_per_mtok: .01
+        batch_input_per_mtok: 0.05
+        batch_output_per_mtok: 0.2
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-07-22"
@@ -5347,6 +5403,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash, display_name: Gemini Flash}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3-flash-preview, channel: google-vertex-ai}
       - &gemini-flash-latest-3-preview
         {provider: google, alias: gemini-flash-latest, channel: google-api, effective_from: "2026-01-21", effective_to: "2026-05-19", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-latest-3-preview, alias: models/gemini-flash-latest}
@@ -5364,6 +5421,15 @@ models:
       - {provider: google, alias: models/gemini-3-flash-preview, channel: google-api}
       - {provider: google, alias: google/gemini-3-flash-preview, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .5
+        output_per_mtok: 3
+        cache_read_per_mtok: .05
+        batch_input_per_mtok: 0.25
+        batch_output_per_mtok: 1.5
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-12-17"
@@ -5381,6 +5447,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3.1-flash-lite, channel: google-vertex-ai}
       - &gemini-flash-lite-latest-31
         {provider: google, alias: gemini-flash-lite-latest, channel: google-api, effective_from: "2026-03-03", effective_to: "2026-07-21", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-lite-latest-31, alias: models/gemini-flash-lite-latest}
@@ -5401,6 +5468,22 @@ models:
       - {provider: litellm, alias: gemini-3.1-flash-lite, channel: google-api}
       - {provider: unknown, alias: gemini-3.1-flash-lite, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .25
+        output_per_mtok: 1.5
+        cache_read_per_mtok: .025
+        batch_input_per_mtok: 0.125
+        batch_output_per_mtok: 0.75
+        batch_cache_read_per_mtok: 0.0125
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 0.125
+            output_per_mtok: 0.75
+            cache_read_per_mtok: 0.0125
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-05-07"
@@ -14664,6 +14747,31 @@ models:
         cache_read_per_mtok: 0.004
         source_url: https://ai-gateway.vercel.sh/v1/models
 
+  - canonical_id: meta/muse-ember-1.1
+    publisher: meta
+    family: {id: meta/muse-ember, display_name: Muse Ember}
+    aliases:
+      - {provider: meta, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
+      - {provider: litellm, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
+      - {provider: unknown, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
+    prices:
+      # Free on Model API through 11:59pm Pacific Time, December 15, 2026.
+      - channel: meta-api
+        region: global
+        effective_from: "2026-12-08"
+        effective_to: "2026-12-16T08:00:00+00:00"
+        input_per_mtok: 0.00
+        output_per_mtok: 0.00
+        cache_read_per_mtok: 0.00
+        source_url: https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1
+      - channel: meta-api
+        region: global
+        effective_from: "2026-12-16T08:00:00+00:00"
+        input_per_mtok: 0.07
+        output_per_mtok: 0.35
+        cache_read_per_mtok: 0.002
+        source_url: https://dev.meta.ai/docs/pricing-rate-limits
+
   - canonical_id: thinkingmachines/inkling-2-small
     publisher: thinkingmachines
     aliases:
@@ -14671,6 +14779,12 @@ models:
       - {provider: tinker, alias: thinkingmachines/Inkling-2-Small, channel: tinker-serverless, rules: {input_includes_cache_read: true}}
       - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Small:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
       - {provider: tinker, alias: "thinkingmachines/Inkling-2-Small:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Small:peft:32768:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Small:peft:32768:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Small:peft:262144:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Small:peft:262144:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Small:peft:262144:sampling-nvfp4", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Small:peft:262144:sampling-nvfp4", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
     prices:
       - channel: tinker-serverless
         region: global
@@ -14684,8 +14798,24 @@ models:
     publisher: thinkingmachines
     aliases:
       - {provider: vercel, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
-      - {provider: thinkingmachines, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, effective_to: "2026-12-11", source_url: https://ai-gateway.vercel.sh/v1/models, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: thinkingmachines/Inkling-2-Mini, channel: tinker-serverless, effective_from: "2026-12-11", source_url: https://thinkingmachines.ai/tinker/pricing/, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: thinkingmachines/Inkling-2-Mini, channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Mini:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Mini:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Mini:peft:32768:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Mini:peft:32768:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Mini:peft:262144:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
+      - {provider: tinker, alias: "thinkingmachines/Inkling-2-Mini:peft:262144:serving", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
     prices:
+      # First verified Tinker rate, not its launch date.
+      - channel: tinker-serverless
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 0.15
+        output_per_mtok: 0.50
+        cache_read_per_mtok: 0.015
+        source_url: https://thinkingmachines.ai/tinker/pricing/
       # First observed gateway rate, not its launch date.
       - channel: vercel-ai-gateway
         region: global
@@ -14731,8 +14861,17 @@ models:
       - channel: particle-api
         region: global
         effective_from: "2026-11-10"
+        effective_to: "2026-12-11"
         input_per_mtok: 0.25
         output_per_mtok: 1.00
+        cache_read_per_mtok: 0.03
+        source_url: https://platform.particle.ai/api/pricing?scope=public
+      # First observed rate, not the date it changed.
+      - channel: particle-api
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 0.07
+        output_per_mtok: 0.50
         cache_read_per_mtok: 0.03
         source_url: https://platform.particle.ai/api/pricing?scope=public
 
@@ -14751,6 +14890,7 @@ models:
   - canonical_id: google/gemini-4-carbon
     publisher: google
     aliases:
+      - {provider: vertex-ai, alias: gemini-4-carbon, channel: google-vertex-ai}
       - {provider: google, alias: gemini-4-carbon, channel: google-api}
       - {provider: google, alias: models/gemini-4-carbon, channel: google-api}
       - {provider: litellm, alias: gemini-4-carbon, channel: google-api}
@@ -14766,6 +14906,22 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 4
+        output_per_mtok: 20
+        cache_read_per_mtok: .2
+        batch_input_per_mtok: 2
+        batch_output_per_mtok: 10
+        batch_cache_read_per_mtok: 0.1
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 2
+            output_per_mtok: 10
+            cache_read_per_mtok: 0.1
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-11-10"
@@ -14798,9 +14954,18 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-11-17"
+        effective_to: "2026-12-11"
         input_per_mtok: 2.00
         output_per_mtok: 10.00
         cache_read_per_mtok: 0.10
+        source_url: https://ai-gateway.vercel.sh/v1/models
+      # First observed gateway rate, not the date it changed.
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
         source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: google/gemini-4-hydrogen
@@ -14930,6 +15095,40 @@ models:
         input_per_mtok: 1.50
         output_per_mtok: 12.00
         source_url: https://aistudio.google.com/docs/pricing
+
+  - canonical_id: amazon/ergo-1.0
+    publisher: amazon
+    aliases:
+      # Callable only through these inference profiles; there is no In-Region route.
+      - {provider: bedrock, alias: global.amazon.ergo-1.0, channel: aws-bedrock, price_region: global}
+      - {provider: bedrock, alias: us.amazon.ergo-1.0, channel: aws-bedrock-geo, price_region: global}
+    prices:
+      # Batch bills at the Standard rate. The 5m field stores AWS's 30-minute
+      # cache-write rate.
+      - channel: aws-bedrock
+        region: global
+        effective_from: "2026-12-01"
+        input_per_mtok: 1.00
+        output_per_mtok: 3.00
+        cache_read_per_mtok: 0.03
+        cache_write_5m_per_mtok: 1.25
+        batch_input_per_mtok: 1.00
+        batch_output_per_mtok: 3.00
+        batch_cache_read_per_mtok: 0.03
+        batch_cache_write_5m_per_mtok: 1.25
+        source_url: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
+      - channel: aws-bedrock-geo
+        region: global
+        effective_from: "2026-12-01"
+        input_per_mtok: 1.10
+        output_per_mtok: 3.30
+        cache_read_per_mtok: 0.033
+        cache_write_5m_per_mtok: 1.375
+        batch_input_per_mtok: 1.10
+        batch_output_per_mtok: 3.30
+        batch_cache_read_per_mtok: 0.033
+        batch_cache_write_5m_per_mtok: 1.375
+        source_url: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
 
 retrieval:
   - channel: anthropic-api
