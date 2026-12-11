@@ -129,6 +129,6 @@ and `image_origin: "openai-api"` to `price_call_from_record`. The catalog
 requires a supported image operation and a complete input breakdown. For a
 model whose catalog explicitly says its direct image output is image-only, an
 absent output breakdown is derived from the provider's output total; the
-result exposes `image_usage_inferred`. Unsupported tiers, missing counts,
+result exposes `token_cost.image_usage_inferred`. Unsupported tiers, missing counts,
 unknown channels, and inconsistent totals remain unpriced. Image pricing is
 based on the documented effective-dated rate, not image size estimates.
