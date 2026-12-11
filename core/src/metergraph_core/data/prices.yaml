@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-11.1"
+version: "2026-12-11.2"
 currency: USD
 pricing_verified_at: "2026-12-11"
 models:
@@ -1305,6 +1305,21 @@ models:
         input_per_mtok: 0.10
         output_per_mtok: 0
         source_url: https://developers.openai.com/api/docs/pricing
+
+  - canonical_id: openai/gpt-image-2
+    publisher: openai
+    aliases:
+      - {provider: openai, alias: gpt-image-2, channel: openai-api}
+      - {provider: openai, alias: gpt-image-2-2026-04-21, channel: openai-api}
+      - {provider: openai, alias: openai/gpt-image-2, channel: openai-api}
+    prices:
+      - channel: openai-api
+        region: global
+        effective_from: "2026-12-10"
+        rules:
+          image_output_only: true
+          image_token_rates: {input_text: 5, input_image: 8, output_text: null, output_image: 30}
+        source_url: https://developers.openai.com/api/docs/pricing?image-pricing-expanded=true&latest-pricing-expanded=true
 
   - canonical_id: openai/gpt-4o-mini
     publisher: openai

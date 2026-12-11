@@ -122,3 +122,13 @@ for refresh failures, custom sources, read-only values, and shutdown behavior.
 Core contains the shared datasets and pricing rules for
 [Metergraph](https://github.com/metergraph/metergraph). Core does not own HTTP routes, database access,
 authentication, ingestion, or dashboards; these belong to the applications using it.
+
+Direct OpenAI image generation and edit records can be priced from their
+modality-specific token usage. Pass the provider-reported `image_usage` counts
+and `image_origin: "openai-api"` to `price_call_from_record`. The catalog
+requires a supported image operation and a complete input breakdown. For a
+model whose catalog explicitly says its direct image output is image-only, an
+absent output breakdown is derived from the provider's output total; the
+result exposes `token_cost.image_usage_inferred`. Unsupported tiers, missing counts,
+unknown channels, and inconsistent totals remain unpriced. Image pricing is
+based on the documented effective-dated rate, not image size estimates.

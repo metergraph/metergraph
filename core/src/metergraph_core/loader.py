@@ -560,6 +560,22 @@ def parse_catalog(
                     f"{canonical}: invalid batch_cache_write_1h_per_mtok "
                     f"{batch_cache_write_1h!r}"
                 )
+            image_rates = (price.get("rules") or {}).get("image_token_rates")
+            if image_rates is not None:
+                fields = ("input_text", "input_image", "output_text", "output_image")
+                if not isinstance(image_rates, Mapping) or set(image_rates) != set(fields):
+                    raise CatalogError(f"{canonical}: image token rates require all four modalities")
+                image_output_only = (price.get("rules") or {}).get("image_output_only")
+                if image_output_only is not None and type(image_output_only) is not bool:
+                    raise CatalogError(f"{canonical}: image_output_only must be boolean")
+                if image_output_only and image_rates["output_text"] is not None:
+                    raise CatalogError(f"{canonical}: image-only output cannot have a text rate")
+                for field in fields:
+                    if field == "output_text" and image_rates[field] is None:
+                        continue
+                    value = _decimal(image_rates[field])
+                    if value is None or not value.is_finite() or value < 0:
+                        raise CatalogError(f"{canonical}: invalid image token rate {field}")
             for tier in ("priority", "deferred"):
                 rates = (price.get("rules") or {}).get(tier)
                 if rates is None:
