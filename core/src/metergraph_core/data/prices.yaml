@@ -2753,6 +2753,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3.5-flash-lite, channel: google-vertex-ai}
       - &gemini-flash-lite-latest-35
         {provider: google, alias: gemini-flash-lite-latest, channel: google-api, effective_from: "2026-07-21", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-lite-latest-35, alias: models/gemini-flash-lite-latest}
@@ -2781,6 +2782,22 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        output_per_mtok: 2.5
+        cache_read_per_mtok: .03
+        batch_input_per_mtok: 0.15
+        batch_output_per_mtok: 1.25
+        batch_cache_read_per_mtok: 0.015
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 0.15
+            output_per_mtok: 1.25
+            cache_read_per_mtok: 0.015
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-07-21"
@@ -2802,12 +2819,24 @@ models:
     publisher: google
     family: {id: google/gemini-pro, display_name: Gemini Pro}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-pro, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-pro, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-pro, channel: google-api}
       - {provider: google, alias: google/gemini-2.5-pro, channel: vercel-ai-gateway, rules: {"input_includes_cache_read": true, "input_includes_cache_write": true}}
       - {provider: litellm, alias: gemini-2.5-pro, channel: google-api}
       - {provider: unknown, alias: gemini-2.5-pro, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 1.25
+        output_per_mtok: 10
+        cache_read_per_mtok: .125
+        batch_input_per_mtok: 0.625
+        batch_output_per_mtok: 5
+        rules:
+          long_context: {threshold: 200000, input_multiplier: 2, output_multiplier: 1.5}
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-06-17"
@@ -2862,6 +2891,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash, display_name: Gemini Flash}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash, channel: google-api}
       - {provider: google, alias: google/models/gemini-2.5-flash, channel: google-api}
@@ -2874,6 +2904,15 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        output_per_mtok: 2.5
+        cache_read_per_mtok: .03
+        batch_input_per_mtok: 0.15
+        batch_output_per_mtok: 1.25
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-06-17"
@@ -2895,9 +2934,16 @@ models:
   - canonical_id: google/gemini-2.5-flash-image
     publisher: google
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash-image, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash-image, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash-image, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .3
+        # Text and image output have different rates; aggregate output tokens cannot select one.
+        source_url: https://cloud.google.com/model-garden/pricing
       # Google shut this model down on 2026-10-02 and now states its output
       # price per image, which no token rate can express.
       - channel: google-api
@@ -2912,12 +2958,22 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-2.5-flash-lite, channel: google-vertex-ai}
       - {provider: google, alias: gemini-2.5-flash-lite, channel: google-api}
       - {provider: google, alias: models/gemini-2.5-flash-lite, channel: google-api}
       - {provider: google, alias: google/gemini-2.5-flash-lite, channel: vercel-ai-gateway, rules: {"input_includes_cache_read": true, "input_includes_cache_write": true}}
       - {provider: litellm, alias: gemini-2.5-flash-lite, channel: google-api}
       - {provider: unknown, alias: gemini-2.5-flash-lite, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .1
+        output_per_mtok: .4
+        cache_read_per_mtok: .01
+        batch_input_per_mtok: 0.05
+        batch_output_per_mtok: 0.2
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-07-22"
@@ -5332,6 +5388,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash, display_name: Gemini Flash}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3-flash-preview, channel: google-vertex-ai}
       - &gemini-flash-latest-3-preview
         {provider: google, alias: gemini-flash-latest, channel: google-api, effective_from: "2026-01-21", effective_to: "2026-05-19", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-latest-3-preview, alias: models/gemini-flash-latest}
@@ -5349,6 +5406,15 @@ models:
       - {provider: google, alias: models/gemini-3-flash-preview, channel: google-api}
       - {provider: google, alias: google/gemini-3-flash-preview, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .5
+        output_per_mtok: 3
+        cache_read_per_mtok: .05
+        batch_input_per_mtok: 0.25
+        batch_output_per_mtok: 1.5
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2025-12-17"
@@ -5366,6 +5432,7 @@ models:
     publisher: google
     family: {id: google/gemini-flash-lite, display_name: Gemini Flash-Lite}
     aliases:
+      - {provider: vertex-ai, alias: gemini-3.1-flash-lite, channel: google-vertex-ai}
       - &gemini-flash-lite-latest-31
         {provider: google, alias: gemini-flash-lite-latest, channel: google-api, effective_from: "2026-03-03", effective_to: "2026-07-21", source_url: https://ai.google.dev/gemini-api/docs/changelog}
       - {<<: *gemini-flash-lite-latest-31, alias: models/gemini-flash-lite-latest}
@@ -5386,6 +5453,22 @@ models:
       - {provider: litellm, alias: gemini-3.1-flash-lite, channel: google-api}
       - {provider: unknown, alias: gemini-3.1-flash-lite, channel: google-api}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: .25
+        output_per_mtok: 1.5
+        cache_read_per_mtok: .025
+        batch_input_per_mtok: 0.125
+        batch_output_per_mtok: 0.75
+        batch_cache_read_per_mtok: 0.0125
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 0.125
+            output_per_mtok: 0.75
+            cache_read_per_mtok: 0.0125
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-05-07"
@@ -14736,6 +14819,7 @@ models:
   - canonical_id: google/gemini-4-carbon
     publisher: google
     aliases:
+      - {provider: vertex-ai, alias: gemini-4-carbon, channel: google-vertex-ai}
       - {provider: google, alias: gemini-4-carbon, channel: google-api}
       - {provider: google, alias: models/gemini-4-carbon, channel: google-api}
       - {provider: litellm, alias: gemini-4-carbon, channel: google-api}
@@ -14751,6 +14835,22 @@ models:
         channel: vercel-ai-gateway
         rules: {input_includes_cache_read: true}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 4
+        output_per_mtok: 20
+        cache_read_per_mtok: .2
+        batch_input_per_mtok: 2
+        batch_output_per_mtok: 10
+        batch_cache_read_per_mtok: 0.1
+        rules:
+          deferred:
+            effective_from: "2026-12-11"
+            input_per_mtok: 2
+            output_per_mtok: 10
+            cache_read_per_mtok: 0.1
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-11-10"

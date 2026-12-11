@@ -351,3 +351,58 @@ def test_vertex_neon_identity_and_tier_prices_include_search(provider, model, ti
     assert result.token_cost.cost_usd == Decimal(tokens)
     assert result.retrieval_cost_usd == Decimal('.028')
     assert result.cost_usd == Decimal(tokens) + Decimal('.028')
+
+
+@pytest.mark.parametrize('model,standard,discounted', [
+    ('gemini-4-carbon', '.006', '.003'),
+    ('gemini-3.5-flash-lite', '.00055', '.000275'),
+    ('gemini-3.1-flash-lite', '.0004', '.0002'),
+    ('gemini-3-flash-preview', '.0008', '.0004'),
+    ('gemini-2.5-pro', '.00225', '.001125'),
+    ('gemini-2.5-flash', '.00055', '.000275'),
+    ('gemini-2.5-flash-lite', '.00014', '.00007'),
+])
+@pytest.mark.parametrize('native_resource', [False, True])
+@pytest.mark.parametrize('tier', ['standard', 'batch'])
+def test_vertex_published_text_offerings(model, standard, discounted, native_resource, tier):
+    identity = f'projects/example-project/locations/global/publishers/google/models/{model}' if native_resource else model
+    result = price_call_from_record(dict(provider='vertex-ai', model=identity,
+        ts='2026-12-11T12:00:00Z', input_tokens=1000, output_tokens=100, service_tier=tier))
+    assert result.status == 'priced'
+    assert result.token_cost.price.pricing_channel == 'google-vertex-ai'
+    assert result.cost_usd == Decimal(discounted if tier == 'batch' else standard)
+
+
+@pytest.mark.parametrize('model', ['gemini-4-carbon', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
+def test_vertex_new_deferred_offerings_keep_search_at_standard_rate(model):
+    row = dict(provider='vertex-ai', model=model, ts='2026-12-11T12:00:00Z',
+        input_tokens=1000, output_tokens=100, grounding_queries=2, grounded_prompt=1)
+    standard = price_call_from_record(row)
+    deferred = price_call_from_record({**row, 'service_tier': 'deferred'})
+    assert deferred.status == 'priced'
+    assert deferred.token_cost.applied_rate == 'deferred'
+    assert deferred.token_cost.cost_usd == standard.token_cost.cost_usd / 2
+    assert deferred.retrieval_cost_usd == standard.retrieval_cost_usd == Decimal('.028')
+
+
+def test_vertex_flash_image_does_not_guess_output_modality_rate():
+    result = price_call_from_record(dict(provider='vertex-ai', model='gemini-2.5-flash-image',
+        ts='2026-12-11T12:00:00Z', input_tokens=1000, output_tokens=100))
+    assert result.status == 'partial'
+    assert result.token_cost.price.pricing_channel == 'google-vertex-ai'
+    assert result.cost_usd is None
+    assert result.token_cost.price.input_per_mtok == Decimal('.3')
+    assert 'output_rate_unavailable' in result.token_cost.reasons
+
+
+def test_vertex_25_pro_long_context_applies_to_standard_and_batch():
+    row = dict(provider='vertex-ai', model='gemini-2.5-pro', ts='2026-12-11T12:00:00Z',
+        input_tokens=200001, output_tokens=100)
+    assert price_call_from_record(row).cost_usd == Decimal('.5015025')
+    assert price_call_from_record({**row, 'service_tier': 'batch'}).cost_usd == Decimal('.25075125')
+
+
+def test_vertex_new_rates_do_not_backdate_unverified_history():
+    result = price_call_from_record(dict(provider='vertex-ai', model='gemini-4-carbon',
+        ts='2026-12-10T12:00:00Z', input_tokens=1000, output_tokens=100))
+    assert result.status == 'unpriced'
