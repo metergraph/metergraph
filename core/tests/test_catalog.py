@@ -31,6 +31,26 @@ def test_prices_yaml_parses():
     assert LOADED.pricing_verified_at.isoformat() == "2026-12-11"
 
 
+@pytest.mark.parametrize("provider,model,day,expected", [
+    ("meta", "muse-ember-1.1", "2026-12-15", "0.00000000"),
+    ("meta", "muse-ember-1.1", "2026-12-16T09:00:00", "0.42000000"),
+    ("particle", "particle-1", "2026-12-10", "1.25000000"),
+    ("particle", "particle-1", "2026-12-11", "0.57000000"),
+    ("vercel", "google/gemini-4-carbon", "2026-12-10", "12.00000000"),
+    ("vercel", "google/gemini-4-carbon", "2026-12-11", "24.00000000"),
+    ("bedrock", "global.amazon.ergo-1.0", "2026-12-11", "4.00000000"),
+    ("bedrock", "us.amazon.ergo-1.0", "2026-12-11", "4.40000000"),
+    ("tinker", "thinkingmachines/Inkling-2-Mini:peft:32768:serving", "2026-12-11", "0.65000000"),
+])
+def test_december_refresh_prices_served_model_and_date(provider, model, day, expected):
+    result = SNAPSHOT.cost(
+        provider=provider, model=model, at=_at(day),
+        input_tokens=1_000_000, output_tokens=1_000_000,
+    )
+    assert result.status == "priced"
+    assert result.cost_usd == Decimal(expected)
+
+
 def test_mai_thinking_global_standard_price_and_cache_split():
     result = SNAPSHOT.cost(
         provider="azure_foundry",
