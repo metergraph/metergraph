@@ -41,6 +41,9 @@ def test_prices_yaml_parses():
     ("bedrock", "global.amazon.ergo-1.0", "2026-12-11", "4.00000000"),
     ("bedrock", "us.amazon.ergo-1.0", "2026-12-11", "4.40000000"),
     ("tinker", "thinkingmachines/Inkling-2-Mini:peft:32768:serving", "2026-12-11", "0.65000000"),
+    ("thinkingmachines", "thinkingmachines/Inkling-2-Mini", "2026-12-10", "0.37500000"),
+    ("thinkingmachines", "thinkingmachines/Inkling-2-Mini", "2026-12-11", "0.65000000"),
+    ("vercel", "thinkingmachines/inkling-2-mini", "2026-12-11", "0.37500000"),
 ])
 def test_december_refresh_prices_served_model_and_date(provider, model, day, expected):
     result = SNAPSHOT.cost(

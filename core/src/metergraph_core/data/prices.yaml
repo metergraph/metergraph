@@ -14670,7 +14670,7 @@ models:
         input_per_mtok: 0.00
         output_per_mtok: 0.00
         cache_read_per_mtok: 0.00
-        source_url: https://dev.meta.ai/docs/pricing-rate-limits
+        source_url: https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1
       - channel: meta-api
         region: global
         effective_from: "2026-12-16T08:00:00+00:00"
@@ -14705,7 +14705,8 @@ models:
     publisher: thinkingmachines
     aliases:
       - {provider: vercel, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
-      - {provider: thinkingmachines, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: thinkingmachines/inkling-2-mini, channel: vercel-ai-gateway, effective_to: "2026-12-11", source_url: https://ai-gateway.vercel.sh/v1/models, rules: {input_includes_cache_read: true}}
+      - {provider: thinkingmachines, alias: thinkingmachines/Inkling-2-Mini, channel: tinker-serverless, effective_from: "2026-12-11", source_url: https://thinkingmachines.ai/tinker/pricing/, rules: {input_includes_cache_read: true}}
       - {provider: tinker, alias: thinkingmachines/Inkling-2-Mini, channel: tinker-serverless, rules: {input_includes_cache_read: true}}
       - {provider: thinkingmachines, alias: "thinkingmachines/Inkling-2-Mini:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
       - {provider: tinker, alias: "thinkingmachines/Inkling-2-Mini:peft:262144", channel: tinker-serverless, rules: {input_includes_cache_read: true}}
