@@ -223,7 +223,7 @@ def test_unsupported_rate_has_no_applied_rate_context():
     result = price_call_from_record(dict(provider='anthropic', model='claude-sonnet-4-6',
         ts=AT, input_tokens=1000, output_tokens=100, service_tier='flex'))
     assert result.token_cost.applied_rate is None
-@pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen'])
+@pytest.mark.parametrize('model', ['gemini-4-argon', 'gemini-4-hydrogen', 'gemini-4-neon'])
 def test_vertex_deferred_discounts_tokens_and_cache_but_not_search(model):
     base = dict(provider='vertex-ai', model=model, ts='2026-12-05T12:00:00Z',
                 input_tokens=1000, output_tokens=150, reasoning_tokens=50,
@@ -332,3 +332,22 @@ def test_applied_rate_contract_is_public():
     from metergraph_core import APPLIED_RATES, AppliedRate
     assert APPLIED_RATES == frozenset(get_args(AppliedRate))
     assert {'standard', 'deferred', 'off_peak'} <= APPLIED_RATES
+
+
+@pytest.mark.parametrize('provider,model', [
+    ('vertex-ai', 'gemini-4-neon'),
+    ('vertex-ai', 'projects/example-project/locations/global/publishers/google/models/gemini-4-neon'),
+    ('google', 'projects/example-project/locations/global/publishers/google/models/gemini-4-neon'),
+])
+@pytest.mark.parametrize('tier,tokens', [('standard', '.00468'), ('batch', '.00234'), ('deferred', '.00234')])
+def test_vertex_neon_identity_and_tier_prices_include_search(provider, model, tier, tokens):
+    result = price_call_from_record(dict(provider=provider, model=model, ts='2026-12-11T12:00:00Z',
+        input_tokens=1000, output_tokens=150, reasoning_tokens=50, cache_read_tokens=200,
+        grounding_queries=2, service_tier=tier))
+    assert result.status == 'priced'
+    assert result.token_cost.canonical_model == 'google/gemini-4-neon'
+    assert result.token_cost.price.pricing_channel == 'google-vertex-ai'
+    assert result.token_cost.applied_rate == tier
+    assert result.token_cost.cost_usd == Decimal(tokens)
+    assert result.retrieval_cost_usd == Decimal('.028')
+    assert result.cost_usd == Decimal(tokens) + Decimal('.028')

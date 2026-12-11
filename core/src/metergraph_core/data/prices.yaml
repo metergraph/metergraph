@@ -14927,6 +14927,7 @@ models:
   - canonical_id: google/gemini-4-neon
     publisher: google
     aliases:
+      - {provider: vertex-ai, alias: gemini-4-neon, channel: google-vertex-ai}
       - {provider: google, alias: gemini-4-neon, channel: google-api}
       - {provider: google, alias: models/gemini-4-neon, channel: google-api}
       - {provider: litellm, alias: gemini-4-neon, channel: google-api}
@@ -14936,6 +14937,22 @@ models:
       - {provider: google, alias: google/gemini-4-neon, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
       - {provider: vercel, alias: google/gemini-4-neon, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
     prices:
+      - channel: google-vertex-ai
+        region: global
+        effective_from: "2026-11-18"
+        input_per_mtok: 3.00
+        output_per_mtok: 15.00
+        cache_read_per_mtok: 0.15
+        batch_input_per_mtok: 1.50
+        batch_output_per_mtok: 7.50
+        batch_cache_read_per_mtok: 0.075
+        rules:
+          deferred:
+            effective_from: '2026-12-05'
+            input_per_mtok: 1.50
+            output_per_mtok: 7.50
+            cache_read_per_mtok: 0.075
+        source_url: https://cloud.google.com/model-garden/pricing
       - channel: google-api
         region: global
         effective_from: "2026-11-18"
