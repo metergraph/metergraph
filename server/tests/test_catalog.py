@@ -7,7 +7,7 @@ re-exports of the shared core, with no second implementation or catalog copy.
 
 import pytest
 
-from metergraph_core import CatalogSnapshot as CoreCatalogSnapshot
+from metergraph_core import CatalogSnapshot as CoreCatalogSnapshot, load_catalog
 
 from metergraph_server import prices
 from metergraph_server.catalog import Alias, CatalogSnapshot, CostResult, Price
@@ -29,7 +29,7 @@ def test_server_catalog_reexports_core_types():
 
 def test_server_loader_uses_core_bundled_catalog():
     version, document, snapshot = prices.load()
-    assert version == "2026-12-11.1"
+    assert version == load_catalog().version
     assert document["models"]
     assert isinstance(snapshot, CoreCatalogSnapshot)
 

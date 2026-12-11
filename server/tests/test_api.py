@@ -245,8 +245,10 @@ def test_config_etag(client):
 
 
 def test_healthz_reports_catalog_identity(client):
+    from metergraph_core import load_catalog
+
     response = client.get("/healthz")
     assert response.status_code == 200
     assert response.json()["ok"] is True
-    assert response.json()["catalog_version"] == "2026-12-11.1"
+    assert response.json()["catalog_version"] == load_catalog().version
     assert len(response.json()["catalog_hash"]) == 64
