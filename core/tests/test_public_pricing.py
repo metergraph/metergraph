@@ -32,6 +32,35 @@ from metergraph_core import (
 )
 
 
+# Pricing assertions share the bundled data; loader and synthetic-catalog
+# tests below still load their own files. Keep each snapshot region distinct.
+
+
+@pytest.fixture(scope="module")
+def global_catalog():
+    return load_catalog()
+
+
+@pytest.fixture(scope="module")
+def us_catalog():
+    return load_catalog(region="us")
+
+
+@pytest.fixture(scope="module")
+def us_east_catalog():
+    return load_catalog(region="us-east-1")
+
+
+@pytest.fixture(scope="module")
+def us_west_catalog():
+    return load_catalog(region="us-west-2")
+
+
+@pytest.fixture(scope="module")
+def eu_west_catalog():
+    return load_catalog(region="eu-west-1")
+
+
 _SYNTHETIC_CATALOG = textwrap.dedent(
     """
     version: "test-public-1"
@@ -677,8 +706,8 @@ def test_direct_channel_for_provider_maps_known_and_rejects_unknown():
     assert direct_channel_for_provider(123) is None
 
 
-def test_catalog_infers_a_unique_direct_channel_from_model_identity():
-    catalog = load_catalog()
+def test_catalog_infers_a_unique_direct_channel_from_model_identity(global_catalog):
+    catalog = global_catalog
 
     assert catalog.infer_direct_channel("claude-opus-5") == "anthropic-api"
     assert catalog.infer_direct_channel("openai/gpt-5.6-luna") == "openai-api"
@@ -697,10 +726,10 @@ def test_catalog_does_not_infer_ambiguous_or_unknown_model_identity(tmp_path):
     assert catalog.infer_direct_channel("mystery-model") is None
 
 
-def test_installed_catalog_prices_openai_direct_end_to_end():
+def test_installed_catalog_prices_openai_direct_end_to_end(global_catalog):
     # No path -> the metergraph-core bundled catalog. Structural assertions only
     # so shipped price numbers stay free to change.
-    catalog = load_catalog()
+    catalog = global_catalog
     priced = catalog.price(
         model="gpt-5.6", channel="openai-api",
         at=datetime(2026, 8, 1, tzinfo=timezone.utc),
@@ -712,8 +741,8 @@ def test_installed_catalog_prices_openai_direct_end_to_end():
     assert priced.cost_usd is not None and priced.cost_usd > 0
 
 
-def test_installed_catalog_prices_gemini_31_pro_on_direct_google_api():
-    catalog = load_catalog()
+def test_installed_catalog_prices_gemini_31_pro_on_direct_google_api(global_catalog):
+    catalog = global_catalog
     priced = catalog.price(
         model="gemini-3.1-pro-preview",
         channel="google-api",
@@ -730,11 +759,11 @@ def test_installed_catalog_prices_gemini_31_pro_on_direct_google_api():
     assert priced.cost_usd == Decimal("0.00800000")
 
 
-def test_installed_catalog_prices_retired_gemini_3_pro_at_its_redirect_rate():
+def test_installed_catalog_prices_retired_gemini_3_pro_at_its_redirect_rate(global_catalog):
     # Google shut Gemini 3 Pro Preview down on 2026-03-09 and pointed the
     # `gemini-3-pro-preview` name at gemini-3.1-pro-preview, so traffic sent
     # under the old name after that date is real 3.1 Pro spend.
-    catalog = load_catalog()
+    catalog = global_catalog
     before = catalog.price(
         model="gemini-3-pro-preview",
         channel="google-api",
@@ -758,9 +787,9 @@ def test_installed_catalog_prices_retired_gemini_3_pro_at_its_redirect_rate():
 
 
 
-def test_installed_catalog_prices_routed_gemini_35_flash_at_36_flash_rates():
+def test_installed_catalog_prices_routed_gemini_35_flash_at_36_flash_rates(global_catalog):
     # Google routes gemini-3.5-flash to gemini-3.6-flash from 2026-10-08.
-    catalog = load_catalog()
+    catalog = global_catalog
     for at in (datetime(2026, 10, 21, tzinfo=timezone.utc), datetime(2027, 2, 1, tzinfo=timezone.utc)):
         routed, target = (
             catalog.price(
@@ -778,8 +807,8 @@ _AT_NANO = datetime(2026, 3, 17, tzinfo=timezone.utc)
 
 
 @pytest.mark.parametrize("channel", ["openai-api", "vercel-ai-gateway"])
-def test_installed_catalog_prices_gpt_5_4_nano_on_both_channels(channel):
-    catalog = load_catalog()
+def test_installed_catalog_prices_gpt_5_4_nano_on_both_channels(channel, global_catalog):
+    catalog = global_catalog
 
     resolved = catalog.price(
         model="openai/gpt-5.4-nano", channel=channel, at=_AT_NANO,
@@ -808,8 +837,8 @@ def test_installed_catalog_prices_gpt_5_4_nano_on_both_channels(channel):
 _AT_GEMINI_25_FLASH = datetime(2026, 8, 20, tzinfo=timezone.utc)
 
 
-def test_installed_catalog_prices_gemini_2_5_flash_image_on_google_api():
-    catalog = load_catalog()
+def test_installed_catalog_prices_gemini_2_5_flash_image_on_google_api(global_catalog):
+    catalog = global_catalog
 
     resolved = catalog.price(
         model="gemini-2.5-flash-image", channel="google-api",
@@ -825,10 +854,10 @@ def test_installed_catalog_prices_gemini_2_5_flash_image_on_google_api():
     assert resolved.cost_usd == Decimal("30.30000000")
 
 
-def test_installed_catalog_ends_gemini_2_5_flash_image_at_its_shutdown():
+def test_installed_catalog_ends_gemini_2_5_flash_image_at_its_shutdown(global_catalog):
     """Google shut the model down on 2026-10-02 and states its output price per
     image, so the token row stops there and later calls say the price ended."""
-    catalog = load_catalog()
+    catalog = global_catalog
     usage = dict(
         model="gemini-2.5-flash-image", channel="google-api",
         input_tokens=1_000_000, output_tokens=1_000_000,
@@ -851,13 +880,15 @@ def test_installed_catalog_ends_gemini_2_5_flash_image_at_its_shutdown():
     # publish the same 0.03 cache-read rate.
     [("google-api", "0.03000000"), ("vercel-ai-gateway", "0.03000000")],
 )
-def test_installed_catalog_prices_gemini_2_5_flash_on_both_channels(channel, cache_read_cost):
+def test_installed_catalog_prices_gemini_2_5_flash_on_both_channels(
+    channel, cache_read_cost, global_catalog,
+):
     """The gateway resolves the provider-qualified id and prices its own window.
 
     The two channels agree on every published rate, but the gateway still needs
     its own priced window rather than a fallback to the direct channel.
     """
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model="google/gemini-2.5-flash", channel=channel, at=_AT_GEMINI_25_FLASH,
@@ -893,10 +924,10 @@ _AT_OPUS_48 = datetime(2026, 8, 20, tzinfo=timezone.utc)
     [("claude-opus-4-8", "anthropic-api"),
      ("anthropic/claude-opus-4.8", "vercel-ai-gateway")],
 )
-def test_installed_catalog_prices_claude_opus_4_8_on_both_channels(model, channel):
+def test_installed_catalog_prices_claude_opus_4_8_on_both_channels(model, channel, global_catalog):
     """The gateway carries the same rates as Anthropic direct, but needs its
     own window: without one, gateway-routed Opus 4.8 calls resolve unpriced."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_OPUS_48,
@@ -931,13 +962,15 @@ _AT_OPUS_47 = datetime(2026, 9, 6, tzinfo=timezone.utc)
      ("us.anthropic.claude-opus-4-7", "anthropic-api"),
      ("anthropic/claude-opus-4.7", "vercel-ai-gateway")],
 )
-def test_installed_catalog_prices_claude_opus_4_7_on_every_captured_alias(model, channel):
+def test_installed_catalog_prices_claude_opus_4_7_on_every_captured_alias(
+    model, channel, global_catalog,
+):
     """Opus 4.7 was absent from the catalog entirely, so an analysis whose
     reference baseline used it could not launch at all: the pricing preflight
     blocks a run rather than report a cost it cannot compute. Observed in
     production 2026-09-06, where a scheduled run failed with
     `pricing_preflight_failed` naming `anthropic/claude-opus-4-7`."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_OPUS_47,
@@ -965,11 +998,11 @@ _AT_HAIKU_3 = datetime(2026, 8, 20, tzinfo=timezone.utc)
     [("claude-3-haiku", "anthropic-api"),
      ("anthropic/claude-3-haiku", "vercel-ai-gateway")],
 )
-def test_installed_catalog_prices_claude_3_haiku_on_both_channels(model, channel):
+def test_installed_catalog_prices_claude_3_haiku_on_both_channels(model, channel, global_catalog):
     """Claude 3 Haiku carried gateway pricing only, so a deployment routing
     candidates directly to Anthropic could not reach the oldest Haiku at all:
     an unpriced candidate is dropped rather than compared."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_HAIKU_3,
@@ -1002,7 +1035,9 @@ _AT_SONNET_46 = datetime(2026, 9, 1, tzinfo=timezone.utc)
      ("anthropic/claude-sonnet-4.6", "anthropic-api"),
      ("anthropic/claude-sonnet-4.6", "vercel-ai-gateway")],
 )
-def test_installed_catalog_prices_claude_sonnet_4_6_on_both_channels(model, channel):
+def test_installed_catalog_prices_claude_sonnet_4_6_on_both_channels(
+    model, channel, global_catalog,
+):
     """anthropic/claude-sonnet-4.6 had no vercel-ai-gateway price at all, so a
     reference-generation budget reservation against it failed closed on every
     attempt regardless of provider health -- observed against real production
@@ -1010,7 +1045,7 @@ def test_installed_catalog_prices_claude_sonnet_4_6_on_both_channels(model, chan
     never analyse. The existing direct-channel alias for the dotted id must
     keep resolving unchanged: it now does so through the canonical id, which
     every alias of a model registers for its own channel."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_SONNET_46,
@@ -1035,7 +1070,7 @@ _AT_GROK_43 = datetime(2026, 9, 1, tzinfo=timezone.utc)
     "model,channel",
     [("grok-4.3", "xai-api"), ("xai/grok-4.3", "aws-bedrock")],
 )
-def test_installed_catalog_prices_grok_4_3_on_both_channels(model, channel):
+def test_installed_catalog_prices_grok_4_3_on_both_channels(model, channel, us_west_catalog):
     """xai/grok-4.3 carried only the direct xAI price, so a reference or
     candidate routed to Bedrock (available there since 2026-06-15, served on
     the bedrock-mantle endpoint at Standard-tier rates matching xAI's own
@@ -1047,7 +1082,7 @@ def test_installed_catalog_prices_grok_4_3_on_both_channels(model, channel):
     region-scoped (In-Region only, and GovCloud differs), so the catalog is
     loaded for us-west-2 -- exactly how a real caller resolves it (see
     execution_profile.bedrock_region)."""
-    catalog = load_catalog(region="us-west-2")
+    catalog = us_west_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_GROK_43,
@@ -1068,10 +1103,10 @@ def test_installed_catalog_prices_grok_4_3_on_both_channels(model, channel):
 _AT_KIMI_25 = datetime(2026, 9, 1, tzinfo=timezone.utc)
 
 
-def test_installed_catalog_prices_kimi_k2_5_on_the_gateway():
+def test_installed_catalog_prices_kimi_k2_5_on_the_gateway(global_catalog):
     """K2.5 was priced on aws-bedrock only, so gateway-routed calls resolved
     unpriced and the analysis pricing guard refused to generate against it."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model="moonshotai/kimi-k2.5", channel="vercel-ai-gateway", at=_AT_KIMI_25,
@@ -1105,8 +1140,8 @@ _AT_GROK_41 = datetime(2026, 9, 1, tzinfo=timezone.utc)
      ("spacexai/grok-4.6", "xai/grok-4.6"),
      ("xai/grok-4.6", "xai/grok-4.6")],
 )
-def test_installed_catalog_prices_grok_under_both_namespaces(alias, canonical):
-    catalog = load_catalog()
+def test_installed_catalog_prices_grok_under_both_namespaces(alias, canonical, global_catalog):
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=alias, channel="vercel-ai-gateway", at=_AT_GROK_41,
@@ -1116,8 +1151,8 @@ def test_installed_catalog_prices_grok_under_both_namespaces(alias, canonical):
     assert resolved.canonical_model == canonical
 
 
-def test_installed_catalog_prices_grok_4_7_at_both_context_tiers():
-    catalog = load_catalog()
+def test_installed_catalog_prices_grok_4_7_at_both_context_tiers(global_catalog):
+    catalog = global_catalog
     released = datetime(2026, 9, 21, tzinfo=timezone.utc)
 
     before = catalog.snapshot.cost(
@@ -1150,8 +1185,8 @@ def test_installed_catalog_prices_grok_4_7_at_both_context_tiers():
     assert long.cost_usd == Decimal("16.00000000")
 
 
-def test_installed_catalog_prices_grok_4_7_cached_input():
-    catalog = load_catalog()
+def test_installed_catalog_prices_grok_4_7_cached_input(global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="xai",
@@ -1167,8 +1202,8 @@ def test_installed_catalog_prices_grok_4_7_cached_input():
     assert result.cost_usd == Decimal("0.05000000")
 
 
-def test_installed_catalog_prices_grok_4_7_on_the_us_regional_endpoint():
-    catalog = load_catalog(region="us")
+def test_installed_catalog_prices_grok_4_7_on_the_us_regional_endpoint(us_catalog):
+    catalog = us_catalog
 
     result = catalog.snapshot.cost(
         provider="xai",
@@ -1192,9 +1227,9 @@ def test_installed_catalog_prices_grok_4_7_on_the_us_regional_endpoint():
     assert cached.cost_usd == Decimal("0.05500000")
 
 
-def test_installed_catalog_prices_grok_4_6_on_the_us_regional_endpoint():
+def test_installed_catalog_prices_grok_4_6_on_the_us_regional_endpoint(us_catalog):
     """xAI's US endpoint prices grok-4.6 at a 10% premium."""
-    catalog = load_catalog(region="us")
+    catalog = us_catalog
     at = datetime(2026, 8, 12, tzinfo=timezone.utc)
 
     result = catalog.snapshot.cost(
@@ -1224,9 +1259,9 @@ def test_installed_catalog_prices_grok_4_6_on_the_us_regional_endpoint():
     ],
 )
 def test_installed_catalog_starts_recent_grok_prices_on_release_day(
-    model, released_at,
+    model, released_at, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     release = datetime.fromisoformat(released_at)
 
     before = catalog.snapshot.cost(
@@ -1256,10 +1291,10 @@ _AT_BEDROCK_REFRESH = datetime(2026, 10, 2, tzinfo=timezone.utc)
     [("us.openai.gpt-6.1-sol", "global"), ("openai.gpt-6.1-sol", "us-east-1")],
 )
 def test_installed_catalog_prices_gpt_6_1_sol_on_bedrock_at_both_context_tiers(
-    model, region,
+    model, region, global_catalog, us_east_catalog,
 ):
     """Price both Bedrock profiles across the long-context boundary."""
-    catalog = load_catalog(region=region)
+    catalog = {"global": global_catalog, "us-east-1": us_east_catalog}[region]
 
     def cost(**usage):
         return catalog.snapshot.cost(
@@ -1290,8 +1325,8 @@ def test_installed_catalog_prices_gpt_6_1_sol_on_bedrock_at_both_context_tiers(
     "model,expected",
     [("us.xai.grok-4.7", "9.35000000"), ("global.xai.grok-4.7", "8.50000000")],
 )
-def test_installed_catalog_prices_grok_4_7_on_bedrock_profiles(model, expected):
-    catalog = load_catalog()
+def test_installed_catalog_prices_grok_4_7_on_bedrock_profiles(model, expected, global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="bedrock", model=model, at=_AT_BEDROCK_REFRESH,
@@ -1315,8 +1350,8 @@ def test_installed_catalog_prices_grok_4_7_on_bedrock_profiles(model, expected):
         ("global.openai.gpt-6-astra", "7.35000000"),
     ],
 )
-def test_installed_catalog_prices_gpt_6_family_on_bedrock_profiles(model, expected):
-    catalog = load_catalog()
+def test_installed_catalog_prices_gpt_6_family_on_bedrock_profiles(model, expected, global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="bedrock", model=model, at=_AT_BEDROCK_REFRESH,
@@ -1331,8 +1366,8 @@ def test_installed_catalog_prices_gpt_6_family_on_bedrock_profiles(model, expect
 _BEDROCK_SNAPSHOT_REGIONS = ("global", "us-east-1", "us-west-2", "eu-west-1")
 
 
-def _bedrock_refresh_cost(model, region):
-    return load_catalog(region=region).snapshot.cost(
+def _bedrock_refresh_cost(catalog, model):
+    return catalog.snapshot.cost(
         provider="bedrock", model=model, at=_AT_BEDROCK_REFRESH,
         input_tokens=100_000, output_tokens=100_000,
     )
@@ -1349,10 +1384,14 @@ def _bedrock_refresh_cost(model, region):
 )
 @pytest.mark.parametrize("region", _BEDROCK_SNAPSHOT_REGIONS)
 def test_installed_catalog_prices_bare_bedrock_gpt_6_ids_only_where_served(
-    model, served_regions, region,
+    model, served_regions, region, global_catalog, us_east_catalog, us_west_catalog, eu_west_catalog,
 ):
     """Bare IDs do not borrow another region's price."""
-    result = _bedrock_refresh_cost(model, region)
+    result = _bedrock_refresh_cost(
+        {"global": global_catalog, "us-east-1": us_east_catalog,
+         "us-west-2": us_west_catalog, "eu-west-1": eu_west_catalog}[region],
+        model,
+    )
 
     if region in served_regions:
         assert result.status == "priced"
@@ -1377,17 +1416,21 @@ def test_installed_catalog_prices_bare_bedrock_gpt_6_ids_only_where_served(
 )
 @pytest.mark.parametrize("region", _BEDROCK_SNAPSHOT_REGIONS)
 def test_installed_catalog_prices_bedrock_gpt_6_profiles_in_every_snapshot(
-    model, channel, region,
+    model, channel, region, global_catalog, us_east_catalog, us_west_catalog, eu_west_catalog,
 ):
     """A profile id names its own price scope, whatever region is loaded."""
-    result = _bedrock_refresh_cost(model, region)
+    result = _bedrock_refresh_cost(
+        {"global": global_catalog, "us-east-1": us_east_catalog,
+         "us-west-2": us_west_catalog, "eu-west-1": eu_west_catalog}[region],
+        model,
+    )
 
     assert result.status == "priced"
     assert result.price_id.split(":")[1:3] == [channel, "global"]
 
 
-def test_installed_catalog_prices_gpt_6_sol_bedrock_long_context():
-    catalog = load_catalog()
+def test_installed_catalog_prices_gpt_6_sol_bedrock_long_context(global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="bedrock", model="us.openai.gpt-6-sol", at=_AT_BEDROCK_REFRESH,
@@ -1398,8 +1441,8 @@ def test_installed_catalog_prices_gpt_6_sol_bedrock_long_context():
     assert result.cost_usd == Decimal("2.97000000")
 
 
-def test_installed_catalog_prices_grok_4_6_on_the_bedrock_global_profile():
-    catalog = load_catalog()
+def test_installed_catalog_prices_grok_4_6_on_the_bedrock_global_profile(global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="bedrock", model="global.xai.grok-4.6", at=_AT_BEDROCK_REFRESH,
@@ -1412,8 +1455,8 @@ def test_installed_catalog_prices_grok_4_6_on_the_bedrock_global_profile():
     assert result.cost_usd == Decimal("8.50000000")
 
 
-def test_installed_catalog_prices_captured_sonnet_4_5_identity_on_anthropic_api():
-    catalog = load_catalog()
+def test_installed_catalog_prices_captured_sonnet_4_5_identity_on_anthropic_api(global_catalog):
+    catalog = global_catalog
 
     assert (
         catalog.canonical_model_id("anthropic", "anthropic/claude-sonnet-4.5")
@@ -1445,11 +1488,11 @@ _AT_GEMINI_3_FLASH = datetime(2026, 9, 6, tzinfo=timezone.utc)
     "model",
     ["gemini-3-flash-preview", "models/gemini-3-flash-preview"],
 )
-def test_installed_catalog_prices_gemini_3_flash_preview_on_the_direct_api(model):
+def test_installed_catalog_prices_gemini_3_flash_preview_on_the_direct_api(model, global_catalog):
     """Gemini 3 Flash Preview was absent from the catalog while carrying the
     second-largest share of unpriced production calls. A preview id is still a
     billed id."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api", at=_AT_GEMINI_3_FLASH,
@@ -1476,9 +1519,11 @@ def test_installed_catalog_prices_gemini_3_flash_preview_on_the_direct_api(model
      "models/gemini-3.1-flash-lite",
      "gemini-3.1-flash-lite-preview"],
 )
-def test_installed_catalog_prices_gemini_31_flash_lite_on_every_captured_alias(model):
+def test_installed_catalog_prices_gemini_31_flash_lite_on_every_captured_alias(
+    model, global_catalog,
+):
     """Flash Lite carried the largest share of unpriced production calls."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api", at=_AT_GEMINI_3_FLASH,
@@ -1502,10 +1547,10 @@ def test_installed_catalog_prices_gemini_31_flash_lite_on_every_captured_alias(m
      ("gemini-3.5-flash", "google-api"),
      ("models/gemini-3.5-flash", "google-api")],
 )
-def test_installed_catalog_prices_gemini_35_flash_on_both_channels(model, channel):
+def test_installed_catalog_prices_gemini_35_flash_on_both_channels(model, channel, global_catalog):
     """3.5 Flash was priced on Vertex only, so calls captured against the direct
     API resolved unpriced. Google lists the same rate on both."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_GEMINI_3_FLASH,
@@ -1523,10 +1568,10 @@ _AT_GEMINI_35_FLASH_LITE = datetime(2026, 9, 6, tzinfo=timezone.utc)
     "model",
     ["gemini-3.5-flash-lite", "models/gemini-3.5-flash-lite"],
 )
-def test_installed_catalog_prices_gemini_35_flash_lite_on_the_direct_api(model):
+def test_installed_catalog_prices_gemini_35_flash_lite_on_the_direct_api(model, global_catalog):
     """Google direct deducts cache reads from billable input: promptTokenCount
     already counts them."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api", at=_AT_GEMINI_35_FLASH_LITE,
@@ -1547,9 +1592,9 @@ def test_installed_catalog_prices_gemini_35_flash_lite_on_the_direct_api(model):
     assert cached.cost_usd == Decimal("0.03000000")
 
 
-def test_installed_catalog_does_not_price_gemini_35_flash_lite_off_google_api():
+def test_installed_catalog_does_not_price_gemini_35_flash_lite_off_google_api(global_catalog):
     """Only the direct API rate is published; other channels stay unpriced."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model="gemini-3.5-flash-lite", channel="google-vertex-ai",
@@ -1573,8 +1618,8 @@ _AT_GLM_53 = datetime(2026, 9, 6, tzinfo=timezone.utc)
      ("accounts/fireworks/models/glm-5p3", "fireworks-api", "5.80000000"),
      ("fireworks:accounts/fireworks/models/glm-5p3", "fireworks-api", "5.80000000")],
 )
-def test_installed_catalog_prices_glm_53_on_both_channels(model, channel, cost):
-    catalog = load_catalog()
+def test_installed_catalog_prices_glm_53_on_both_channels(model, channel, cost, global_catalog):
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_GLM_53,
@@ -1591,11 +1636,13 @@ def test_installed_catalog_prices_glm_53_on_both_channels(model, channel, cost):
      ("accounts/fireworks/models/glm-5p3-flash", "fireworks-api", "0.65000000"),
      ("fireworks:accounts/fireworks/models/glm-5p3-flash", "fireworks-api", "0.65000000")],
 )
-def test_installed_catalog_prices_glm_53_flash_on_both_channels(model, channel, cost):
+def test_installed_catalog_prices_glm_53_flash_on_both_channels(
+    model, channel, cost, global_catalog,
+):
     """The gateway lists this at well under half the Fireworks rate. Recorded as
     listed rather than reconciled, so the spread is visible instead of averaged
     away."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_GLM_53,
@@ -1622,8 +1669,10 @@ _AT_CATALOG_REFRESH = datetime(2026, 9, 11, tzinfo=timezone.utc)
         ("google", "google/models/gemini-flash-lite-latest", "google/gemini-3.5-flash-lite", "2.80000000"),
     ],
 )
-def test_installed_catalog_prices_google_latest_aliases(provider, model, canonical, cost):
-    catalog = load_catalog()
+def test_installed_catalog_prices_google_latest_aliases(
+    provider, model, canonical, cost, global_catalog,
+):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider=provider,
@@ -1638,8 +1687,8 @@ def test_installed_catalog_prices_google_latest_aliases(provider, model, canonic
     assert result.cost_usd == Decimal(cost)
 
 
-def test_installed_catalog_ends_claude_35_haiku_without_contradictory_evidence():
-    catalog = load_catalog()
+def test_installed_catalog_ends_claude_35_haiku_without_contradictory_evidence(global_catalog):
+    catalog = global_catalog
 
     before = catalog.snapshot.cost(
         provider="anthropic",
@@ -1675,8 +1724,8 @@ def test_installed_catalog_ends_claude_35_haiku_without_contradictory_evidence()
     assert exact_after_retirement.cost_usd == before.cost_usd
 
 
-def test_installed_catalog_prices_claude_35_haiku_until_gateway_shutdown():
-    catalog = load_catalog()
+def test_installed_catalog_prices_claude_35_haiku_until_gateway_shutdown(global_catalog):
+    catalog = global_catalog
 
     before = catalog.snapshot.cost(
         provider="anthropic",
@@ -1698,10 +1747,10 @@ def test_installed_catalog_prices_claude_35_haiku_until_gateway_shutdown():
     assert after.status == "unpriced"
 
 
-def test_installed_catalog_keeps_claude_opus_5_fast_on_the_gateway_only():
+def test_installed_catalog_keeps_claude_opus_5_fast_on_the_gateway_only(global_catalog):
     """Anthropic's pricing and lifecycle pages name no claude-opus-5-fast, so
     the first-party row ends while the gateway listing stays open."""
-    snapshot = load_catalog().snapshot
+    snapshot = global_catalog.snapshot
     at = datetime(2026, 10, 22, tzinfo=timezone.utc)
 
     direct = snapshot.resolve_price(
@@ -1725,9 +1774,9 @@ def test_installed_catalog_keeps_claude_opus_5_fast_on_the_gateway_only():
     ],
 )
 def test_installed_catalog_ends_gemini_flash_introductory_rates_on_2027(
-    model, batch, before_cost, after_cost,
+    model, batch, before_cost, after_cost, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     before = catalog.snapshot.cost(
         provider="google",
@@ -1762,9 +1811,9 @@ def test_installed_catalog_ends_gemini_flash_introductory_rates_on_2027(
     ],
 )
 def test_installed_catalog_prices_current_vercel_gateway_models(
-    provider, model, canonical, cost
+    provider, model, canonical, cost, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider=provider,
@@ -1779,8 +1828,8 @@ def test_installed_catalog_prices_current_vercel_gateway_models(
     assert result.cost_usd == Decimal(cost)
 
 
-def test_installed_catalog_prices_direct_meta_muse_spark_1_3():
-    catalog = load_catalog()
+def test_installed_catalog_prices_direct_meta_muse_spark_1_3(global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="meta",
@@ -1811,10 +1860,10 @@ _AT_KIMI_26 = datetime(2026, 9, 6, tzinfo=timezone.utc)
      ("accounts/fireworks/models/kimi-k2p6", "fireworks-api"),
      ("fireworks:accounts/fireworks/models/kimi-k2p6", "fireworks-api")],
 )
-def test_installed_catalog_prices_kimi_k2_6_on_both_channels(model, channel):
+def test_installed_catalog_prices_kimi_k2_6_on_both_channels(model, channel, global_catalog):
     """Both channels list the same rate; each still needs its own window, since
     channel selection is exact and never falls back."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_KIMI_26,
@@ -1835,13 +1884,13 @@ _AT_GEMMA = datetime(2026, 9, 6, tzinfo=timezone.utc)
      ("gemma-4-31b-it", "google/gemma-4-31b-it"),
      ("models/gemma-4-31b-it", "google/gemma-4-31b-it")],
 )
-def test_installed_catalog_prices_gemma_free_on_the_direct_api(model, canonical):
+def test_installed_catalog_prices_gemma_free_on_the_direct_api(model, canonical, global_catalog):
     """Google serves Gemma free on the direct API. A priced zero and a missing
     price are different answers: the first says the call cost nothing, the
     second says the cost is unknown and blocks an analysis that needs it. Both
     Gemma variants were captured on the direct API and resolved unpriced,
     because the catalog carried them on the gateway only."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api", at=_AT_GEMMA,
@@ -1859,8 +1908,8 @@ def test_installed_catalog_prices_gemma_free_on_the_direct_api(model, canonical)
     [("google/gemma-4-26b-a4b-it", "vercel-ai-gateway", "0.75000000"),
      ("google/gemma-4-31b-it", "vercel-ai-gateway", "0.54000000")],
 )
-def test_gemma_stays_paid_on_the_gateway(model, channel, cost):
-    catalog = load_catalog()
+def test_gemma_stays_paid_on_the_gateway(model, channel, cost, global_catalog):
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel=channel, at=_AT_GEMMA,
@@ -1874,12 +1923,12 @@ def test_gemma_stays_paid_on_the_gateway(model, channel, cost):
     "model",
     ["gemini-omni-flash-preview", "models/gemini-omni-flash-preview"],
 )
-def test_installed_catalog_prices_gemini_omni_flash_preview(model):
+def test_installed_catalog_prices_gemini_omni_flash_preview(model, global_catalog):
     """Records Google's text output rate. Google prices this model's output by
     modality ($9.00 text, $17.50 video) and a price row carries one output
     rate, so video-heavy traffic is under-costed until the schema can express
     per-modality output."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api", at=_AT_GEMMA,
@@ -1893,10 +1942,10 @@ def test_installed_catalog_prices_gemini_omni_flash_preview(model):
 @pytest.mark.parametrize(
     "model", ["gemini-omni-1.1-flash", "models/gemini-omni-1.1-flash"]
 )
-def test_installed_catalog_prices_gemini_omni_flash_on_the_ga_id(model):
+def test_installed_catalog_prices_gemini_omni_flash_on_the_ga_id(model, global_catalog):
     """The preview endpoint shuts down on 2026-10-22, and the GA id is priced
     from the day it went generally available, at its video output rate."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=model, channel="google-api",
@@ -1941,11 +1990,11 @@ def test_installed_catalog_prices_gemini_omni_flash_on_the_ga_id(model):
     ],
 )
 def test_installed_catalog_prices_the_spellings_real_traffic_sends(
-    provider, model, canonical, cost
+    provider, model, canonical, cost, global_catalog,
 ):
     """Traffic names a model however its caller spelled it. A spelling core does
     not carry is not a cosmetic gap: that call stops being priced at all."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider=provider,
@@ -1988,9 +2037,9 @@ _DEEPSEEK_PEAK_CASES = [
 
 
 @pytest.mark.parametrize("moment,is_peak", _DEEPSEEK_PEAK_CASES)
-def test_installed_catalog_bills_deepseek_by_the_hour_of_the_call(moment, is_peak):
+def test_installed_catalog_bills_deepseek_by_the_hour_of_the_call(moment, is_peak, global_catalog):
     """A call's cost depends on the hour it was made, not only on the model."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="deepseek",
@@ -2005,10 +2054,10 @@ def test_installed_catalog_bills_deepseek_by_the_hour_of_the_call(moment, is_pea
     assert result.cost_usd == (Decimal("5.28") if is_peak else Decimal("2.64"))
 
 
-def test_installed_catalog_keeps_deepseeks_pre_september_rates_for_older_calls():
+def test_installed_catalog_keeps_deepseeks_pre_september_rates_for_older_calls(global_catalog):
     """A reprice must not rewrite what a call already cost. The older row
     predates the off-peak split, so no discount applies to it."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="deepseek",
@@ -2034,9 +2083,9 @@ def test_installed_catalog_keeps_deepseeks_pre_september_rates_for_older_calls()
     ],
 )
 def test_installed_catalog_resolves_geminis_moving_flash_alias(
-    moment, canonical, status,
+    moment, canonical, status, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="google",
@@ -2060,9 +2109,9 @@ def test_installed_catalog_resolves_geminis_moving_flash_alias(
     ],
 )
 def test_installed_catalog_resolves_geminis_moving_flash_lite_alias(
-    moment, canonical, status,
+    moment, canonical, status, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="google",
@@ -2106,9 +2155,9 @@ def test_installed_catalog_resolves_geminis_moving_flash_lite_alias(
     ],
 )
 def test_installed_catalog_starts_mistrals_moving_aliases_at_their_release(
-    model, released_at, canonical, cost,
+    model, released_at, canonical, cost, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     release = datetime.fromisoformat(released_at)
 
     before = catalog.snapshot.cost(
@@ -2141,8 +2190,8 @@ def test_installed_catalog_starts_mistrals_moving_aliases_at_their_release(
         ("mistral-medium-latest", "0.15000000"),
     ],
 )
-def test_installed_catalog_prices_mistrals_current_prompt_cache(model, cache_cost):
-    catalog = load_catalog()
+def test_installed_catalog_prices_mistrals_current_prompt_cache(model, cache_cost, global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="mistral",
@@ -2158,11 +2207,11 @@ def test_installed_catalog_prices_mistrals_current_prompt_cache(model, cache_cos
 
 
 @pytest.mark.parametrize("model", ["mistral-small-2603", "mistral-small-latest"])
-def test_installed_catalog_bills_mistral_small_4_cached_prompt_tokens_once(model):
+def test_installed_catalog_bills_mistral_small_4_cached_prompt_tokens_once(model, global_catalog):
     """Mistral's prompt_tokens includes cached_tokens, so only the uncached
     remainder takes the input rate: 5 x $0.15 + 1008 x $0.015 + 30 x $0.60
     per MTok."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="mistral",
@@ -2190,9 +2239,9 @@ def test_installed_catalog_bills_mistral_small_4_cached_prompt_tokens_once(model
     ],
 )
 def test_installed_catalog_resolves_deepseeks_moving_legacy_aliases(
-    alias, moment, canonical, cost, status,
+    alias, moment, canonical, cost, status, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="deepseek",
@@ -2211,8 +2260,8 @@ def test_installed_catalog_resolves_deepseeks_moving_legacy_aliases(
     "alias",
     ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"],
 )
-def test_installed_catalog_resolves_retired_flash_names_to_v41(alias):
-    catalog = load_catalog()
+def test_installed_catalog_resolves_retired_flash_names_to_v41(alias, global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="deepseek",
@@ -2236,8 +2285,8 @@ def test_installed_catalog_resolves_retired_flash_names_to_v41(alias):
         ("unknown", "deepseek/deepseek-chat"),
     ],
 )
-def test_installed_catalog_stops_retired_deepseek_chat_spellings(provider, model):
-    catalog = load_catalog()
+def test_installed_catalog_stops_retired_deepseek_chat_spellings(provider, model, global_catalog):
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider=provider,
@@ -2252,10 +2301,10 @@ def test_installed_catalog_stops_retired_deepseek_chat_spellings(provider, model
     assert result.cost_usd is None
 
 
-def test_installed_catalog_prices_deepseeks_current_flash_name_and_its_legacy_one():
+def test_installed_catalog_prices_deepseeks_current_flash_name_and_its_legacy_one(global_catalog):
     """A retired name the provider still accepts has to keep costing what the
     provider bills for it, even though it resolves to a different model."""
-    catalog = load_catalog()
+    catalog = global_catalog
     at = datetime(2026, 9, 16, 12, tzinfo=timezone.utc)
 
     current = catalog.snapshot.cost(
@@ -2285,11 +2334,13 @@ def test_installed_catalog_prices_deepseeks_current_flash_name_and_its_legacy_on
         ("2026-09-10T05:00:00+00:00", "2.64000000"),
     ],
 )
-def test_installed_catalog_moves_to_deepseeks_new_rate_at_the_stated_hour(moment, cost):
+def test_installed_catalog_moves_to_deepseeks_new_rate_at_the_stated_hour(
+    moment, cost, global_catalog,
+):
     """A price row states when it takes effect, not on which day. A reprice
     announced for a particular hour has to hold the old rate until then, or every
     call in between is billed at a rate that was not yet in force."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     result = catalog.snapshot.cost(
         provider="deepseek",
@@ -2303,10 +2354,10 @@ def test_installed_catalog_moves_to_deepseeks_new_rate_at_the_stated_hour(moment
     assert result.cost_usd == Decimal(cost)
 
 
-def test_installed_catalog_leaves_no_gap_or_overlap_at_the_reprice_hour():
+def test_installed_catalog_leaves_no_gap_or_overlap_at_the_reprice_hour(global_catalog):
     """The two rows meet exactly: the hour the old one ends is the hour the new
     one begins, so no call falls between them or is claimed by both."""
-    catalog = load_catalog()
+    catalog = global_catalog
     rows = [
         price
         for model in catalog.document["models"]
@@ -2325,8 +2376,8 @@ _GATEWAY = "vercel-ai-gateway"
 _GATEWAY_REFRESH = datetime(2026, 10, 2, tzinfo=timezone.utc)
 
 
-def _gateway_price(model, at):
-    return load_catalog().snapshot.resolve_price(model=model, channel=_GATEWAY, at=at)
+def _gateway_price(catalog, model, at):
+    return catalog.snapshot.resolve_price(model=model, channel=_GATEWAY, at=at)
 
 
 @pytest.mark.parametrize(
@@ -2341,9 +2392,9 @@ def _gateway_price(model, at):
         ("anthropic/claude-3-haiku", "cache_write_5m_per_mtok", None, "0.30"),
     ],
 )
-def test_gateway_rate_changes_keep_the_prior_window(model, field, before, after):
-    prior = _gateway_price(model, _GATEWAY_REFRESH - timedelta(seconds=1))
-    current = _gateway_price(model, _GATEWAY_REFRESH)
+def test_gateway_rate_changes_keep_the_prior_window(model, field, before, after, global_catalog):
+    prior = _gateway_price(global_catalog, model, _GATEWAY_REFRESH - timedelta(seconds=1))
+    current = _gateway_price(global_catalog, model, _GATEWAY_REFRESH)
 
     assert prior is not None and current is not None
     assert prior.price.id != current.price.id
@@ -2363,8 +2414,10 @@ def test_gateway_rate_changes_keep_the_prior_window(model, field, before, after)
         ("alibaba/qwen3.7-plus", "0.12000000", "0.36000000"),
     ],
 )
-def test_gateway_long_context_tier_starts_at_the_refresh(model, flat_cost, tiered_cost):
-    catalog = load_catalog()
+def test_gateway_long_context_tier_starts_at_the_refresh(
+    model, flat_cost, tiered_cost, global_catalog,
+):
+    catalog = global_catalog
     usage = dict(model=model, channel=_GATEWAY, input_tokens=300_000, output_tokens=0)
 
     before = catalog.price(at=_GATEWAY_REFRESH - timedelta(seconds=1), **usage)
@@ -2389,11 +2442,11 @@ def test_gateway_long_context_tier_starts_at_the_refresh(model, flat_cost, tiere
     ],
 )
 def test_direct_openai_rows_charge_the_documented_long_context_surcharge(
-    model, effective_from, short_cost, tiered_cost
+    model, effective_from, short_cost, tiered_cost, global_catalog,
 ):
     """OpenAI prices a >272K prompt at 2x input and 1.5x output on these models
     from the start of their direct price."""
-    catalog = load_catalog()
+    catalog = global_catalog
     at = datetime.fromisoformat(effective_from).replace(tzinfo=timezone.utc)
 
     long_prompt = catalog.price(
@@ -2410,10 +2463,10 @@ def test_direct_openai_rows_charge_the_documented_long_context_surcharge(
     assert short_prompt.cost_usd == Decimal(short_cost)
 
 
-def test_gpt_5_5_pro_long_context_surcharge_skips_batch():
+def test_gpt_5_5_pro_long_context_surcharge_skips_batch(global_catalog):
     """OpenAI lists no long-context batch rate for gpt-5.5-pro, so a long
     batch prompt keeps the flat batch rates."""
-    catalog = load_catalog()
+    catalog = global_catalog
     usage = dict(
         model="openai/gpt-5.5-pro", channel="openai-api",
         at=datetime(2026, 4, 24, tzinfo=timezone.utc),
@@ -2443,8 +2496,8 @@ def test_gpt_5_5_pro_long_context_surcharge_skips_batch():
         ("2026-10-03T02:00:00+00:00", "2.64000000"),
     ],
 )
-def test_gateway_deepseek_v4_pro_doubles_in_peak_hours(moment, cost):
-    result = load_catalog().price(
+def test_gateway_deepseek_v4_pro_doubles_in_peak_hours(moment, cost, global_catalog):
+    result = global_catalog.price(
         model="deepseek/deepseek-v4-pro", channel=_GATEWAY,
         at=datetime.fromisoformat(moment),
         input_tokens=1_000_000, output_tokens=1_000_000,
@@ -2470,8 +2523,8 @@ def test_gateway_deepseek_v4_pro_doubles_in_peak_hours(moment, cost):
         ("anthropic/claude-opus-5.5-fast", False),
     ],
 )
-def test_gateway_rows_record_whether_the_rate_varies_by_provider(model, varies):
-    resolved = _gateway_price(model, _GATEWAY_REFRESH)
+def test_gateway_rows_record_whether_the_rate_varies_by_provider(model, varies, global_catalog):
+    resolved = _gateway_price(global_catalog, model, _GATEWAY_REFRESH)
 
     assert resolved is not None
     assert bool(resolved.rules.get("varies_by_provider")) is varies
@@ -2501,17 +2554,17 @@ def test_gateway_rows_record_whether_the_rate_varies_by_provider(model, varies):
     ],
 )
 def test_new_gateway_routes_start_at_the_first_verified_listing(
-    provider, model, canonical, input_rate, output_rate
+    provider, model, canonical, input_rate, output_rate, global_catalog,
 ):
     """New routes start at their first verified Gateway listing."""
-    snapshot = load_catalog().snapshot
+    snapshot = global_catalog.snapshot
     usage = dict(provider=provider, model=model, input_tokens=1_000_000, output_tokens=1_000_000)
 
-    assert _gateway_price(model, _GATEWAY_REFRESH - timedelta(seconds=1)) is None
+    assert _gateway_price(global_catalog, model, _GATEWAY_REFRESH - timedelta(seconds=1)) is None
     before = snapshot.cost(at=_GATEWAY_REFRESH - timedelta(seconds=1), **usage)
     assert (before.status, before.reasons) == ("unpriced", ("no_effective_alias",))
 
-    resolved = _gateway_price(model, _GATEWAY_REFRESH)
+    resolved = _gateway_price(global_catalog, model, _GATEWAY_REFRESH)
     assert resolved is not None
     assert resolved.canonical_model == canonical
     assert resolved.price.id == f"{canonical}:{_GATEWAY}:global:2026-10-02"
@@ -2527,10 +2580,10 @@ def test_new_gateway_routes_start_at_the_first_verified_listing(
     [("spacexai/grok-4.7", "xai/grok-4.7", "0.50"), ("spacexai/grok-4.5", "xai/grok-4.5", "0.30")],
 )
 def test_new_gateway_grok_routes_start_at_the_first_verified_listing(
-    model, canonical, cache_read
+    model, canonical, cache_read, global_catalog,
 ):
-    assert _gateway_price(model, _GATEWAY_REFRESH - timedelta(seconds=1)) is None
-    resolved = _gateway_price(model, _GATEWAY_REFRESH)
+    assert _gateway_price(global_catalog, model, _GATEWAY_REFRESH - timedelta(seconds=1)) is None
+    resolved = _gateway_price(global_catalog, model, _GATEWAY_REFRESH)
 
     assert resolved is not None
     assert resolved.canonical_model == canonical
@@ -2540,8 +2593,8 @@ def test_new_gateway_grok_routes_start_at_the_first_verified_listing(
     assert resolved.price.cache_read_per_mtok == Decimal(cache_read)
 
 
-def test_gateway_gpt_6_1_sol_prices_cache_and_long_context():
-    catalog = load_catalog()
+def test_gateway_gpt_6_1_sol_prices_cache_and_long_context(global_catalog):
+    catalog = global_catalog
 
     cached = catalog.price(
         model="openai/gpt-6.1-sol", channel=_GATEWAY, at=_GATEWAY_REFRESH,
@@ -2559,9 +2612,9 @@ def test_gateway_gpt_6_1_sol_prices_cache_and_long_context():
     assert short.cost_usd == Decimal("1.20000000")
 
 
-def test_gateway_alias_does_not_reprice_the_direct_channel():
+def test_gateway_alias_does_not_reprice_the_direct_channel(global_catalog):
     """Gateway aliases do not change direct-channel prices."""
-    catalog = load_catalog()
+    catalog = global_catalog
     usage = dict(
         model="openai/gpt-5.2", at=_GATEWAY_REFRESH,
         input_tokens=1_000_000, output_tokens=0, cache_read_tokens=400_000,
@@ -2608,9 +2661,9 @@ _fireworks_alias_forms = pytest.mark.parametrize(
 @_fireworks_offerings
 @_fireworks_alias_forms
 def test_installed_catalog_prices_fireworks_serverless_at_one_million_tokens(
-    prefix, slug, canonical, start, input_rate, cached_rate, output_rate
+    prefix, slug, canonical, start, input_rate, cached_rate, output_rate, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     model = prefix + _FIREWORKS_PATH + slug
 
     resolved = catalog.price(
@@ -2634,10 +2687,10 @@ def test_installed_catalog_prices_fireworks_serverless_at_one_million_tokens(
 @_fireworks_offerings
 @_fireworks_alias_forms
 def test_installed_catalog_bills_fireworks_cache_reads_out_of_input(
-    prefix, slug, canonical, start, input_rate, cached_rate, output_rate
+    prefix, slug, canonical, start, input_rate, cached_rate, output_rate, global_catalog,
 ):
     """Cached prompt tokens are not billed again as input."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     cached = catalog.price(
         model=prefix + _FIREWORKS_PATH + slug, channel="fireworks-api",
@@ -2651,9 +2704,9 @@ def test_installed_catalog_bills_fireworks_cache_reads_out_of_input(
 @_fireworks_offerings
 @_fireworks_alias_forms
 def test_installed_catalog_starts_fireworks_serverless_at_its_availability_boundary(
-    prefix, slug, canonical, start, input_rate, cached_rate, output_rate
+    prefix, slug, canonical, start, input_rate, cached_rate, output_rate, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     model = prefix + _FIREWORKS_PATH + slug
     boundary = datetime.fromisoformat(start).replace(tzinfo=timezone.utc)
 
@@ -2674,9 +2727,9 @@ def test_installed_catalog_starts_fireworks_serverless_at_its_availability_bound
 
 @_fireworks_offerings
 def test_installed_catalog_sources_fireworks_serverless_from_its_model_page(
-    slug, canonical, start, input_rate, cached_rate, output_rate
+    slug, canonical, start, input_rate, cached_rate, output_rate, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.snapshot.resolve_price(
         model=_FIREWORKS_PATH + slug, channel="fireworks-api",
@@ -2703,9 +2756,9 @@ def test_installed_catalog_sources_fireworks_serverless_from_its_model_page(
      ("glm-5p3", "zai/glm-5.3", "vercel-ai-gateway", "5.80")],
 )
 def test_installed_catalog_keeps_fireworks_paths_on_the_fireworks_channel(
-    slug, other_model, other_channel, other_cost
+    slug, other_model, other_channel, other_cost, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     tokens = {"input_tokens": 1_000_000, "output_tokens": 1_000_000}
 
     off_channel = catalog.price(
@@ -2730,9 +2783,11 @@ def test_installed_catalog_keeps_fireworks_paths_on_the_fireworks_channel(
     assert ":fireworks-api:" in fireworks.price_id
 
 
-def test_installed_catalog_prices_deepseek_v41_flash_on_fireworks_at_the_serverless_block_rate():
+def test_installed_catalog_prices_deepseek_v41_flash_on_fireworks_at_the_serverless_block_rate(
+    global_catalog,
+):
     """Displayed serverless rates govern when page prose conflicts."""
-    catalog = load_catalog()
+    catalog = global_catalog
     rows = [
         price
         for model in catalog.document["models"]
@@ -2756,9 +2811,11 @@ def test_installed_catalog_prices_deepseek_v41_flash_on_fireworks_at_the_serverl
     assert weekend.cost_usd == Decimal("1.50")
 
 
-def test_installed_catalog_keeps_glm_52_open_on_fireworks_past_its_declared_deprecation():
+def test_installed_catalog_keeps_glm_52_open_on_fireworks_past_its_declared_deprecation(
+    global_catalog,
+):
     """Verified availability outranks a declared retirement date."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     for moment in (datetime(2026, 9, 25, tzinfo=timezone.utc), _AT_FIREWORKS_REFRESH):
         resolved = catalog.price(
@@ -2772,9 +2829,11 @@ def test_installed_catalog_keeps_glm_52_open_on_fireworks_past_its_declared_depr
 
 @pytest.mark.parametrize("slug", ["qwen3-reranker-8b", "qwen3-embedding-8b"])
 @_fireworks_alias_forms
-def test_installed_catalog_leaves_fireworks_retrieval_only_models_unpriced(prefix, slug):
+def test_installed_catalog_leaves_fireworks_retrieval_only_models_unpriced(
+    prefix, slug, global_catalog,
+):
     """Retrieval-only offerings remain outside generation pricing."""
-    catalog = load_catalog()
+    catalog = global_catalog
 
     resolved = catalog.price(
         model=prefix + _FIREWORKS_PATH + slug, channel="fireworks-api",
@@ -2784,9 +2843,9 @@ def test_installed_catalog_leaves_fireworks_retrieval_only_models_unpriced(prefi
     assert resolved.cost_usd is None
 
 
-def test_installed_catalog_gives_each_fireworks_path_one_canonical_model():
+def test_installed_catalog_gives_each_fireworks_path_one_canonical_model(global_catalog):
     """Each Fireworks path belongs to one canonical model."""
-    catalog = load_catalog()
+    catalog = global_catalog
     owners: dict[str, set[str]] = {}
     spellings: set[str] = set()
     for model in catalog.document["models"]:
@@ -2817,10 +2876,12 @@ def test_installed_catalog_gives_each_fireworks_path_one_canonical_model():
         (datetime(2026, 7, 30, tzinfo=timezone.utc), "2.0", "12.0"),
     ],
 )
-def test_installed_catalog_prices_gpt_5_6_terra_direct_by_date(at, input_rate, output_rate):
+def test_installed_catalog_prices_gpt_5_6_terra_direct_by_date(
+    at, input_rate, output_rate, global_catalog,
+):
     """OpenAI cut gpt-5.6-terra to $2 in and $12 out on 2026-07-30; calls
     before that day keep the launch rate."""
-    catalog = load_catalog()
+    catalog = global_catalog
     resolved = catalog.price(
         model="gpt-5.6-terra", channel="openai-api", at=at,
         input_tokens=100_000, output_tokens=100_000,
@@ -2832,8 +2893,8 @@ def test_installed_catalog_prices_gpt_5_6_terra_direct_by_date(at, input_rate, o
 _GPT_6_1_TERRA_RELEASE = datetime(2026, 10, 26, tzinfo=timezone.utc)
 
 
-def test_installed_catalog_prices_gpt_6_1_terra_from_its_release_day():
-    catalog = load_catalog()
+def test_installed_catalog_prices_gpt_6_1_terra_from_its_release_day(global_catalog):
+    catalog = global_catalog
 
     def cost(at, **usage):
         return catalog.snapshot.cost(
@@ -2865,8 +2926,8 @@ def test_installed_catalog_prices_gpt_6_1_terra_from_its_release_day():
     assert resolved.price.batch_output_per_mtok == Decimal("2.50")
 
 
-def test_installed_catalog_prices_gpt_6_1_terra_batch_cache_components():
-    catalog = load_catalog()
+def test_installed_catalog_prices_gpt_6_1_terra_batch_cache_components(global_catalog):
+    catalog = global_catalog
     at = _GPT_6_1_TERRA_RELEASE
     read_usage = dict(input_tokens=100_000, output_tokens=0, cache_read_tokens=100_000)
     write_usage = dict(input_tokens=100_000, output_tokens=0, cache_write_5m_tokens=100_000)
@@ -2892,9 +2953,9 @@ def test_installed_catalog_prices_gpt_6_1_terra_batch_cache_components():
     ],
 )
 def test_installed_catalog_prices_kimi_k3_1_direct_models(
-    model, input_rate, output_rate, cache_rate, write_rate
+    model, input_rate, output_rate, cache_rate, write_rate, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     at = datetime(2026, 10, 24, tzinfo=timezone.utc)
     usage = dict(input_tokens=100_000, output_tokens=100_000)
     before = catalog.price(model=model, channel="moonshot-api", at=at - timedelta(seconds=1), **usage)
@@ -2930,8 +2991,10 @@ def test_installed_catalog_prices_kimi_k3_1_direct_models(
         (datetime(2026, 10, 21, tzinfo=timezone.utc), "0.357"),
     ],
 )
-def test_installed_catalog_moves_gateway_mimo_v2_5_to_the_lower_rate_on_october_21(channel, at, cost):
-    resolved = load_catalog().price(
+def test_installed_catalog_moves_gateway_mimo_v2_5_to_the_lower_rate_on_october_21(
+    channel, at, cost, global_catalog,
+):
+    resolved = global_catalog.price(
         model="xiaomi/mimo-v2.5", channel=channel, at=at,
         input_tokens=1_000_000, output_tokens=1_000_000,
     )
@@ -2939,8 +3002,8 @@ def test_installed_catalog_moves_gateway_mimo_v2_5_to_the_lower_rate_on_october_
     assert resolved.cost_usd == Decimal(cost)
 
 
-def test_installed_catalog_keeps_gemini_4_argon_batch_cache_partial():
-    resolved = load_catalog().price(
+def test_installed_catalog_keeps_gemini_4_argon_batch_cache_partial(global_catalog):
+    resolved = global_catalog.price(
         model="gemini-4-argon", channel="google-api",
         at=datetime(2026, 10, 23, tzinfo=timezone.utc),
         input_tokens=1_000_000, output_tokens=0,
@@ -2957,8 +3020,8 @@ def test_installed_catalog_keeps_gemini_4_argon_batch_cache_partial():
         (datetime(2026, 12, 1, tzinfo=timezone.utc), "12.00000000"),
     ],
 )
-def test_installed_catalog_prices_gemini_4_argon_batch_tokens(at, cost):
-    resolved = load_catalog().price(
+def test_installed_catalog_prices_gemini_4_argon_batch_tokens(at, cost, global_catalog):
+    resolved = global_catalog.price(
         model="gemini-4-argon", channel="google-api", at=at,
         input_tokens=1_000_000, output_tokens=1_000_000, batch=True,
     )
@@ -2974,14 +3037,14 @@ def test_installed_catalog_prices_gemini_4_argon_batch_tokens(at, cost):
     ],
 )
 def test_installed_catalog_prices_gemini_4_argon_batch_cache_reads(
-    at, batch_cache_cost, standard_cache_cost
+    at, batch_cache_cost, standard_cache_cost, global_catalog,
 ):
     usage = dict(input_tokens=1_000_000, output_tokens=0, cache_read_tokens=1_000_000)
-    batch = load_catalog().price(
+    batch = global_catalog.price(
         model="gemini-4-argon", channel="google-api", at=at,
         batch=True, **usage,
     )
-    standard = load_catalog().price(
+    standard = global_catalog.price(
         model="gemini-4-argon", channel="google-api", at=at,
         batch=False, **usage,
     )
@@ -2999,10 +3062,8 @@ def test_installed_catalog_prices_gemini_4_argon_batch_cache_reads(
         ("kimi-k3", "0.18", "1.80"),
     ],
 )
-def test_installed_catalog_prices_kimi_batch_cache(
-    model, batch_read, batch_write
-):
-    resolved = load_catalog().price(
+def test_installed_catalog_prices_kimi_batch_cache(model, batch_read, batch_write, global_catalog):
+    resolved = global_catalog.price(
         model=model,
         channel="moonshot-api",
         at=datetime(2026, 10, 31, tzinfo=timezone.utc),
@@ -3025,26 +3086,26 @@ def test_installed_catalog_prices_kimi_batch_cache(
     ],
 )
 def test_installed_catalog_prices_kimi_one_hour_cache_writes(
-    model, batch_write, standard_write
+    model, batch_write, standard_write, global_catalog,
 ):
     usage = dict(
         input_tokens=1_000_000,
         output_tokens=0,
         cache_write_1h_tokens=1_000_000,
     )
-    historical = load_catalog().price(
+    historical = global_catalog.price(
         model=model, channel="moonshot-api",
         at=datetime(2026, 10, 31, tzinfo=timezone.utc),
         batch=True, **usage,
     )
     assert historical.status == "partial"
     assert "cache_write_1h_rate_unavailable" in historical.reasons
-    batch = load_catalog().price(
+    batch = global_catalog.price(
         model=model, channel="moonshot-api",
         at=datetime(2026, 11, 2, tzinfo=timezone.utc),
         batch=True, **usage,
     )
-    standard = load_catalog().price(
+    standard = global_catalog.price(
         model=model, channel="moonshot-api",
         at=datetime(2026, 11, 2, tzinfo=timezone.utc),
         batch=False, **usage,
@@ -3065,8 +3126,10 @@ def test_installed_catalog_prices_kimi_one_hour_cache_writes(
         ),
     ],
 )
-def test_installed_catalog_marks_direct_sonar_token_rates_as_last_known(at, cost, reasons):
-    resolved = load_catalog().price(
+def test_installed_catalog_marks_direct_sonar_token_rates_as_last_known(
+    at, cost, reasons, global_catalog,
+):
+    resolved = global_catalog.price(
         model="perplexity/sonar", channel="perplexity-api", at=at,
         input_tokens=1_000_000, output_tokens=1_000_000,
     )
@@ -3075,8 +3138,8 @@ def test_installed_catalog_marks_direct_sonar_token_rates_as_last_known(at, cost
     assert resolved.cost_usd == Decimal(cost)
 
 
-def test_installed_catalog_does_not_transfer_agent_api_sonar_cache_rate():
-    resolved = load_catalog().snapshot.resolve_price(
+def test_installed_catalog_does_not_transfer_agent_api_sonar_cache_rate(global_catalog):
+    resolved = global_catalog.snapshot.resolve_price(
         model="perplexity/sonar", channel="perplexity-api",
         at=datetime(2026, 10, 23, tzinfo=timezone.utc),
     )
@@ -3084,8 +3147,8 @@ def test_installed_catalog_does_not_transfer_agent_api_sonar_cache_rate():
     assert resolved.price.cache_read_per_mtok is None
 
 
-def test_installed_catalog_charges_gateway_sonar_no_per_request_search_fee():
-    resolved = load_catalog().price(
+def test_installed_catalog_charges_gateway_sonar_no_per_request_search_fee(global_catalog):
+    resolved = global_catalog.price(
         model="perplexity/sonar", channel="vercel-ai-gateway",
         at=datetime(2026, 10, 24, tzinfo=timezone.utc),
         input_tokens=1_000, output_tokens=500,
@@ -3191,8 +3254,10 @@ def test_the_last_known_price_is_the_one_that_applied_most_recently(tmp_path):
 
 @pytest.mark.parametrize("provider", ["moonshotai", "unknown", "litellm"])
 @pytest.mark.parametrize("fresh_tokens, expected", [(0, "0.165"), (20_000, "0.225")])
-def test_kimi_k3_cache_tokens_are_not_charged_as_fresh_input(provider, fresh_tokens, expected):
-    result = load_catalog().calculate_cost(
+def test_kimi_k3_cache_tokens_are_not_charged_as_fresh_input(
+    provider, fresh_tokens, expected, global_catalog,
+):
+    result = global_catalog.calculate_cost(
         model="kimi-k3", provider=provider, channel="moonshot-api",
         at=datetime(2026, 10, 29, tzinfo=timezone.utc),
         usage=ModelUsage(
@@ -3205,8 +3270,8 @@ def test_kimi_k3_cache_tokens_are_not_charged_as_fresh_input(provider, fresh_tok
     assert result.components.input == Decimal(fresh_tokens) * Decimal("0.000003")
 
 
-def test_mistral_large_4_preserves_batch_discount_at_corrected_rates():
-    result = load_catalog().price(
+def test_mistral_large_4_preserves_batch_discount_at_corrected_rates(global_catalog):
+    result = global_catalog.price(
         model="mistral-large-4", channel="mistral-api",
         at=datetime(2026, 10, 29, tzinfo=timezone.utc),
         input_tokens=1_000_000, output_tokens=1_000_000, batch=True,
@@ -3215,8 +3280,8 @@ def test_mistral_large_4_preserves_batch_discount_at_corrected_rates():
     assert result.cost_usd == Decimal("1.40")
 
 
-def test_kimi_k3_preserves_history_and_leaves_one_hour_writes_partial():
-    catalog = load_catalog()
+def test_kimi_k3_preserves_history_and_leaves_one_hour_writes_partial(global_catalog):
+    catalog = global_catalog
     before = catalog.price(
         model="kimi-k3", channel="moonshot-api",
         at=datetime(2026, 10, 28, tzinfo=timezone.utc),
@@ -3239,8 +3304,10 @@ def test_kimi_k3_preserves_history_and_leaves_one_hour_writes_partial():
 @pytest.mark.parametrize(
     "day, expected", [(28, "10.50"), (29, "19.00"), (30, "10.50"), (31, "19.00")]
 )
-def test_gemini_video_reconciles_applied_history_then_corrects_output_rate(day, expected):
-    result = load_catalog().price(
+def test_gemini_video_reconciles_applied_history_then_corrects_output_rate(
+    day, expected, global_catalog,
+):
+    result = global_catalog.price(
         model="gemini-omni-1.1-flash", channel="google-api",
         at=datetime(2026, 10, day, tzinfo=timezone.utc),
         input_tokens=1_000_000, output_tokens=1_000_000,
@@ -3256,8 +3323,8 @@ def test_gemini_video_reconciles_applied_history_then_corrects_output_rate(day, 
     ("2026-11-11T00:29:00+00:00", "1.25000000"),
     ("2026-11-11T00:30:00+00:00", "0.62500000"),
 ])
-def test_particle_gateway_peak_pricing(moment, expected):
-    result = load_catalog().snapshot.cost(
+def test_particle_gateway_peak_pricing(moment, expected, global_catalog):
+    result = global_catalog.snapshot.cost(
         provider="vercel", model="particle/particle-1",
         at=datetime.fromisoformat(moment), input_tokens=1_000_000, output_tokens=1_000_000,
     )
@@ -3265,8 +3332,8 @@ def test_particle_gateway_peak_pricing(moment, expected):
     assert result.cost_usd == Decimal(expected)
 
 
-def test_particle_gateway_cached_input_uses_peak_discount():
-    catalog = load_catalog()
+def test_particle_gateway_cached_input_uses_peak_discount(global_catalog):
+    catalog = global_catalog
     for moment, expected in [
         ("2026-11-10T08:00:00+00:00", "0.03000000"),
         ("2026-11-10T07:59:00+00:00", "0.01500000"),
@@ -3280,8 +3347,8 @@ def test_particle_gateway_cached_input_uses_peak_discount():
         assert result.cost_usd == Decimal(expected)
 
 
-def test_qwen_gateway_cached_input_is_not_counted_twice():
-    result = load_catalog().snapshot.cost(
+def test_qwen_gateway_cached_input_is_not_counted_twice(global_catalog):
+    result = global_catalog.snapshot.cost(
         provider="vercel", model="alibaba/qwen3.8-max",
         at=datetime(2026, 11, 10, tzinfo=timezone.utc), input_tokens=1_000_000,
         cache_read_tokens=1_000_000, output_tokens=0,
@@ -3299,9 +3366,9 @@ def test_qwen_gateway_cached_input_is_not_counted_twice():
     ],
 )
 def test_gateway_rates_observed_on_december_5_keep_earlier_history(
-    model, day, start, input_rate, output_rate, cache_read_rate
+    model, day, start, input_rate, output_rate, cache_read_rate, global_catalog,
 ):
-    catalog = load_catalog()
+    catalog = global_catalog
     at = datetime(2026, 12, day, tzinfo=timezone.utc)
     result = catalog.price(
         model=model, channel="vercel-ai-gateway", at=at,
