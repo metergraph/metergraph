@@ -139,11 +139,29 @@ release dates and validation.
 
 ### Reference execution routes
 
-`catalog.resolve_reference_route(...)` resolves a captured model to a
-currently priced wire name for a target channel. Provide a source channel only
-when it is known. Ambiguous identities and unavailable routes do not produce a
-wire name. See [reference execution routes](usage-reference.md#reference-execution-routes)
-for capture time, regions and ended-price behavior.
+Use `resolve_reference_route()` to find the name to send to a provider for a
+model observed in an earlier call. For example, a call recorded as
+`gpt-5.4-mini` on OpenAI can be resolved to a request name on Vercel AI Gateway:
+
+```python
+route = catalog.resolve_reference_route(
+    model="gpt-5.4-mini", source_channel="openai-api",
+    captured_at="2026-11-01T00:00:00Z",
+    target_channel="vercel-ai-gateway", executed_at="2026-12-01T00:00:00Z",
+)
+if route.status == "resolved":
+    print(route.canonical_model, route.wire_model)
+    # openai/gpt-5.4-mini openai/gpt-5.4-mini
+else:
+    print(route.status, route.reason)
+```
+
+Here `captured_at` is the time of the original call; `executed_at` is the time
+of the new call. `wire_model` is the name to send to the target provider.
+Provide a source channel only when known. If identity is ambiguous or no
+currently priced route exists, Core returns a reason instead of a wire name.
+It does not check credentials or make a request. See [reference execution routes](usage-reference.md#reference-execution-routes)
+for regional and ended-price behavior.
 
 ### Gateway routes from the catalog
 

@@ -107,7 +107,13 @@ def _canonical_index(document: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 @dataclass(frozen=True, slots=True)
 class ReferenceRoute:
-    """A catalog-backed reference route, or a reason it cannot be resolved."""
+    """The model and request name for a target channel, or why they are unknown.
+
+    ``canonical_model`` is the catalog identity. ``wire_model`` is the name
+    to send to the target provider. Check ``status`` before using the wire name:
+    only ``resolved`` includes one; ``ambiguous`` and ``unavailable`` include
+    a ``reason`` instead.
+    """
     status: str
     reason: str | None = None
     canonical_model: str | None = None
@@ -199,10 +205,16 @@ class LoadedCatalog:
         source_channel: str | None = None, captured_at: Any = None,
         region: str | None = None,
     ) -> ReferenceRoute:
-        """Resolve captured identity and a currently priced channel wire name.
+        """Find how to call an observed model on a target channel.
 
-        Missing provenance never selects a current owner of a moved spelling.
-        A source channel is authoritative only when known from the capture.
+        ``model`` is the name recorded on the original call; ``captured_at``
+        is when that call occurred. ``target_channel`` is where the new call
+        would be made, and ``executed_at`` is when it would be made. The
+        returned wire name has a current catalog price on the target channel.
+
+        Supply ``source_channel`` only when known from the original call.
+        Missing provenance cannot resolve a name with conflicting identities.
+        This method does not check credentials or make a provider request.
         """
         import re
 
