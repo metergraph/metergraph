@@ -220,6 +220,7 @@ class LoadedCatalog:
             return ReferenceRoute("unavailable", "invalid_time")
         source = source_channel.strip().lower() if source_channel else None
         target = target_channel.strip().lower()
+        region = region.strip().lower() or None if isinstance(region, str) else region
 
         def active(alias, at):
             start = alias.get("effective_from")
@@ -241,14 +242,19 @@ class LoadedCatalog:
                     and active(alias, captured)):
                     identities.add(canonical)
         if source and captured is not None:
-            priced = self.snapshot._resolve(model=model, channel=source, at=captured, region=region)
-            if priced is None:
+            priced = self.lookup_price(model=model, channel=source, at=captured, region=region)
+            if "region" in priced.missing_dimensions:
+                return ReferenceRoute("unavailable", "region")
+            if priced.model_id is None:
                 return ReferenceRoute("unavailable", "unknown_source_identity")
-            identities = {priced.canonical_model}
+            identities = {priced.model_id}
         if len(identities) != 1:
             return ReferenceRoute("ambiguous" if identities else "unavailable",
                                   "ambiguous_identity" if identities else "unknown_model")
         canonical = next(iter(identities))
+        target_price = self.lookup_price(model=canonical, channel=target, at=when, region=region)
+        if "region" in target_price.missing_dimensions:
+            return ReferenceRoute("unavailable", "region", canonical_model=canonical)
         for entry in self.document.get("models", ()):
             if entry["canonical_id"] != canonical:
                 continue
@@ -261,7 +267,9 @@ class LoadedCatalog:
                     continue
                 price = self.lookup_price(model=wire, channel=target, at=when, region=region)
                 if (price.status == "priced" and price.model_id == canonical
-                    and price.price is not None and PRICE_ENDED not in price.reasons):
+                    and price.price is not None and PRICE_ENDED not in price.reasons
+                    and target_price.price is not None and price.price.id == target_price.price.id
+                    and target_price.model_id == canonical):
                     return ReferenceRoute("resolved", canonical_model=canonical,
                                           wire_model=wire, currency=price.price.currency)
         return ReferenceRoute("unavailable", "no_current_priced_route", canonical_model=canonical)

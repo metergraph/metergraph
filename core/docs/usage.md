@@ -356,8 +356,10 @@ and a currently priced request name for one channel. Supply the source channel
 only when it is known from the capture. Missing source or time never selects
 a model when the name has conflicting interpretations. `ReferenceRoute`
 reports `resolved`, `ambiguous`, or `unavailable`, with a reason and, when
-resolved, canonical identity, wire name and currency. An ended target price
-is not a route. The operation does not select providers, credentials, budget,
+resolved, canonical identity, wire name and currency. An ended source price
+can identify a captured model, but an ended target price is not a route. A
+missing region that makes the target price ambiguous returns reason `region`.
+The operation does not select providers, credentials, budget,
 or Bedrock physical IDs, and does not alter historical pricing semantics.
 
 ### Gateway routes from the catalog

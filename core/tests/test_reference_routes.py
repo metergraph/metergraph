@@ -57,7 +57,7 @@ def test_missing_source_or_time_does_not_guess_a_moved_identity():
         assert route.wire_model is None
 
 
-def _synthetic_catalog(*, target_aliases, target_price, source_alias=None):
+def _synthetic_catalog(*, target_aliases, target_price, source_alias=None, source_price=None):
     from metergraph_core import load_catalog_document
     aliases = source_alias or [{"provider": "example", "alias": "source-name", "channel": "example-api"}]
     document = {
@@ -66,7 +66,7 @@ def _synthetic_catalog(*, target_aliases, target_price, source_alias=None):
             "canonical_id": "example/model", "publisher": "example",
             "aliases": aliases + target_aliases,
             "prices": [
-                {"channel": "example-api", "region": "global", "effective_from": "2026-01-01", "input_per_mtok": 1, "output_per_mtok": 1, "source_url": "https://example.com/prices"},
+                {"channel": "example-api", "region": "global", "effective_from": "2026-01-01", "input_per_mtok": 1, "output_per_mtok": 1, "source_url": "https://example.com/prices", **(source_price or {})},
                 {"channel": "vercel-ai-gateway", "region": "global", "effective_from": "2026-01-01", "input_per_mtok": 1, "output_per_mtok": 1, "source_url": "https://example.com/prices", **target_price},
             ],
         }],
@@ -101,3 +101,26 @@ def test_invalid_capture_time_does_not_abort_reference_screening():
     )
     assert route.status == "unavailable"
     assert route.reason == "invalid_time"
+
+
+def test_region_specific_wire_and_missing_region_are_distinguished():
+    catalog = load_catalog()
+    kwargs = dict(model="openai.gpt-6-sol", source_channel="aws-bedrock",
+                  target_channel="aws-bedrock", captured_at=AT, executed_at=AT)
+    unspecified = catalog.resolve_reference_route(**kwargs)
+    assert unspecified.status == "unavailable"
+    assert unspecified.reason == "region"
+    for region in ("us-east-1", "US-EAST-1"):
+        route = catalog.resolve_reference_route(**kwargs, region=region)
+        assert route.status == "resolved"
+        assert route.wire_model == "openai.gpt-6-sol"
+
+
+def test_ended_source_price_still_identifies_a_model():
+    catalog = _synthetic_catalog(
+        target_aliases=[{"provider": "vercel", "alias": "example/model", "channel": "vercel-ai-gateway"}],
+        target_price={}, source_price={"effective_to": "2026-11-01"},
+    )
+    result = catalog.resolve_reference_route(model="source-name", source_channel="example-api", captured_at=AT, target_channel="vercel-ai-gateway", executed_at=AT)
+    assert result.status == "resolved"
+    assert result.wire_model == "example/model"
