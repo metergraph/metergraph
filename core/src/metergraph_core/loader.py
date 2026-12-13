@@ -106,6 +106,22 @@ def _canonical_index(document: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 
 @dataclass(frozen=True, slots=True)
+class ReferenceRoute:
+    """The model and request name for a target channel, or why they are unknown.
+
+    ``canonical_model`` is the catalog identity. ``wire_model`` is the name
+    to send to the target provider. Check ``status`` before using the wire name:
+    only ``resolved`` includes one; ``ambiguous`` and ``unavailable`` include
+    a ``reason`` instead.
+    """
+    status: str
+    reason: str | None = None
+    canonical_model: str | None = None
+    wire_model: str | None = None
+    currency: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LoadedCatalog:
     version: str
     currency: str
@@ -183,6 +199,92 @@ class LoadedCatalog:
             and (alias.effective_to is None or when < alias.effective_to)
         }
         return next(iter(matches)) if len(matches) == 1 else model_id
+
+    def resolve_reference_route(
+        self, *, model: str, target_channel: str, executed_at: Any,
+        source_channel: str | None = None, captured_at: Any = None,
+        region: str | None = None,
+    ) -> ReferenceRoute:
+        """Find how to call an observed model on a target channel.
+
+        ``model`` is the name recorded on the original call; ``captured_at``
+        is when that call occurred. ``target_channel`` is where the new call
+        would be made, and ``executed_at`` is when it would be made. The
+        returned wire name has a current catalog price on the target channel.
+
+        Supply ``source_channel`` only when known from the original call.
+        Missing provenance cannot resolve a name with conflicting identities.
+        This method does not check credentials or make a provider request.
+        """
+        import re
+
+        if not isinstance(model, str) or not model.strip():
+            return ReferenceRoute("unavailable", "unknown_model")
+        if not isinstance(target_channel, str) or not target_channel.strip():
+            return ReferenceRoute("unavailable", "unknown_target_channel")
+        if source_channel is not None and not isinstance(source_channel, str):
+            return ReferenceRoute("unavailable", "unknown_source_channel")
+        name = model.strip().lower()
+        try:
+            when = _coerce_datetime(executed_at)
+            captured = _coerce_datetime(captured_at) if captured_at is not None else None
+        except (TypeError, ValueError, OverflowError):
+            return ReferenceRoute("unavailable", "invalid_time")
+        source = source_channel.strip().lower() if source_channel else None
+        target = target_channel.strip().lower()
+        region = region.strip().lower() or None if isinstance(region, str) else region
+
+        def active(alias, at):
+            start = alias.get("effective_from")
+            end = alias.get("effective_to")
+            return at is None or ((not start or _coerce_datetime(start) <= at)
+                                  and (not end or at < _coerce_datetime(end)))
+
+        # Interpret only declared spellings, not synthetic canonical lookup
+        # aliases. An exact canonical name remains an interpretation when
+        # source provenance is absent, so moved names cannot silently switch.
+        identities = set()
+        for entry in self.document.get("models", ()):
+            canonical = entry["canonical_id"]
+            if not source and canonical.lower() == name:
+                identities.add(canonical)
+            for alias in entry.get("aliases", ()):
+                if (str(alias.get("alias", "")).strip().lower() == name
+                    and (not source or str(alias.get("channel", "")).lower() == source)
+                    and active(alias, captured)):
+                    identities.add(canonical)
+        if source and captured is not None:
+            priced = self.lookup_price(model=model, channel=source, at=captured, region=region)
+            if "region" in priced.missing_dimensions:
+                return ReferenceRoute("unavailable", "region")
+            if priced.model_id is None:
+                return ReferenceRoute("unavailable", "unknown_source_identity")
+            identities = {priced.model_id}
+        if len(identities) != 1:
+            return ReferenceRoute("ambiguous" if identities else "unavailable",
+                                  "ambiguous_identity" if identities else "unknown_model")
+        canonical = next(iter(identities))
+        target_price = self.lookup_price(model=canonical, channel=target, at=when, region=region)
+        if "region" in target_price.missing_dimensions:
+            return ReferenceRoute("unavailable", "region", canonical_model=canonical)
+        for entry in self.document.get("models", ()):
+            if entry["canonical_id"] != canonical:
+                continue
+            for alias in entry.get("aliases", ()):
+                wire = str(alias.get("alias", "")).strip()
+                if (str(alias.get("channel", "")).lower() != target or not wire
+                    or not active(alias, when)):
+                    continue
+                if target == "vercel-ai-gateway" and not re.fullmatch(r"[^/:\s]+/[^/:\s]+", wire):
+                    continue
+                price = self.lookup_price(model=wire, channel=target, at=when, region=region)
+                if (price.status == "priced" and price.model_id == canonical
+                    and price.price is not None and PRICE_ENDED not in price.reasons
+                    and target_price.price is not None and price.price.id == target_price.price.id
+                    and target_price.model_id == canonical):
+                    return ReferenceRoute("resolved", canonical_model=canonical,
+                                          wire_model=wire, currency=price.price.currency)
+        return ReferenceRoute("unavailable", "no_current_priced_route", canonical_model=canonical)
 
     def infer_direct_channel(self, model: Any) -> str | None:
         """Infer a direct pricing channel only when the catalog is unambiguous."""
