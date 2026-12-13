@@ -124,3 +124,13 @@ def test_ended_source_price_still_identifies_a_model():
     result = catalog.resolve_reference_route(model="source-name", source_channel="example-api", captured_at=AT, target_channel="vercel-ai-gateway", executed_at=AT)
     assert result.status == "resolved"
     assert result.wire_model == "example/model"
+
+
+def test_target_region_ambiguity_is_rejected_when_source_is_unambiguous():
+    route = load_catalog().resolve_reference_route(
+        model="gpt-6-sol", source_channel="openai-api", captured_at=AT,
+        target_channel="aws-bedrock", executed_at=AT,
+    )
+    assert route.status == "unavailable"
+    assert route.reason == "region"
+    assert route.wire_model is None
