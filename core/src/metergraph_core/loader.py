@@ -106,6 +106,16 @@ def _canonical_index(document: dict[str, Any]) -> dict[tuple[str, str], str]:
 
 
 @dataclass(frozen=True, slots=True)
+class ReferenceRoute:
+    """A catalog-backed reference route, or a reason it cannot be resolved."""
+    status: str
+    reason: str | None = None
+    canonical_model: str | None = None
+    wire_model: str | None = None
+    currency: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LoadedCatalog:
     version: str
     currency: str
@@ -183,6 +193,75 @@ class LoadedCatalog:
             and (alias.effective_to is None or when < alias.effective_to)
         }
         return next(iter(matches)) if len(matches) == 1 else model_id
+
+    def resolve_reference_route(
+        self, *, model: str, target_channel: str, executed_at: Any,
+        source_channel: str | None = None, captured_at: Any = None,
+        region: str | None = None,
+    ) -> ReferenceRoute:
+        """Resolve captured identity and a currently priced channel wire name.
+
+        Missing provenance never selects a current owner of a moved spelling.
+        A source channel is authoritative only when known from the capture.
+        """
+        import re
+
+        if not isinstance(model, str) or not model.strip():
+            return ReferenceRoute("unavailable", "unknown_model")
+        if not isinstance(target_channel, str) or not target_channel.strip():
+            return ReferenceRoute("unavailable", "unknown_target_channel")
+        if source_channel is not None and not isinstance(source_channel, str):
+            return ReferenceRoute("unavailable", "unknown_source_channel")
+        name = model.strip().lower()
+        when = _coerce_datetime(executed_at)
+        captured = _coerce_datetime(captured_at) if captured_at is not None else None
+        source = source_channel.strip().lower() if source_channel else None
+        target = target_channel.strip().lower()
+
+        def active(alias, at):
+            start = alias.get("effective_from")
+            end = alias.get("effective_to")
+            return at is None or ((not start or _coerce_datetime(start) <= at)
+                                  and (not end or at < _coerce_datetime(end)))
+
+        # Interpret only declared spellings, not synthetic canonical lookup
+        # aliases. An exact canonical name remains an interpretation when
+        # source provenance is absent, so moved names cannot silently switch.
+        identities = set()
+        for entry in self.document.get("models", ()):
+            canonical = entry["canonical_id"]
+            if not source and canonical.lower() == name:
+                identities.add(canonical)
+            for alias in entry.get("aliases", ()):
+                if (str(alias.get("alias", "")).strip().lower() == name
+                    and (not source or str(alias.get("channel", "")).lower() == source)
+                    and active(alias, captured)):
+                    identities.add(canonical)
+        if source and captured is not None:
+            priced = self.snapshot._resolve(model=model, channel=source, at=captured, region=region)
+            if priced is None:
+                return ReferenceRoute("unavailable", "unknown_source_identity")
+            identities = {priced.canonical_model}
+        if len(identities) != 1:
+            return ReferenceRoute("ambiguous" if identities else "unavailable",
+                                  "ambiguous_identity" if identities else "unknown_model")
+        canonical = next(iter(identities))
+        for entry in self.document.get("models", ()):
+            if entry["canonical_id"] != canonical:
+                continue
+            for alias in entry.get("aliases", ()):
+                wire = str(alias.get("alias", "")).strip()
+                if (str(alias.get("channel", "")).lower() != target or not wire
+                    or not active(alias, when)):
+                    continue
+                if target == "vercel-ai-gateway" and not re.fullmatch(r"[^/:\s]+/[^/:\s]+", wire):
+                    continue
+                price = self.lookup_price(model=wire, channel=target, at=when, region=region)
+                if (price.status == "priced" and price.model_id == canonical
+                    and price.price is not None and PRICE_ENDED not in price.reasons):
+                    return ReferenceRoute("resolved", canonical_model=canonical,
+                                          wire_model=wire, currency=price.price.currency)
+        return ReferenceRoute("unavailable", "no_current_priced_route", canonical_model=canonical)
 
     def infer_direct_channel(self, model: Any) -> str | None:
         """Infer a direct pricing channel only when the catalog is unambiguous."""

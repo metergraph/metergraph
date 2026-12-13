@@ -348,6 +348,18 @@ mismatches on any route, mismatched offer-group credentials/providers, and dupli
 remains exclusively in `prices.yaml`; being priceable does not automatically
 make a model an approved analysis candidate.
 
+### Reference execution routes
+
+`catalog.resolve_reference_route(model=..., target_channel=..., executed_at=...,
+source_channel=..., captured_at=..., region=...)` identifies a captured model
+and a currently priced request name for one channel. Supply the source channel
+only when it is known from the capture. Missing source or time never selects
+a model when the name has conflicting interpretations. `ReferenceRoute`
+reports `resolved`, `ambiguous`, or `unavailable`, with a reason and, when
+resolved, canonical identity, wire name and currency. An ended target price
+is not a route. The operation does not select providers, credentials, budget,
+or Bedrock physical IDs, and does not alter historical pricing semantics.
+
 ### Gateway routes from the catalog
 
 `catalog_gateway_routes(models, catalog, at=...)` returns every AI Gateway
