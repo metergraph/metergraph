@@ -213,8 +213,11 @@ class LoadedCatalog:
         if source_channel is not None and not isinstance(source_channel, str):
             return ReferenceRoute("unavailable", "unknown_source_channel")
         name = model.strip().lower()
-        when = _coerce_datetime(executed_at)
-        captured = _coerce_datetime(captured_at) if captured_at is not None else None
+        try:
+            when = _coerce_datetime(executed_at)
+            captured = _coerce_datetime(captured_at) if captured_at is not None else None
+        except (TypeError, ValueError, OverflowError):
+            return ReferenceRoute("unavailable", "invalid_time")
         source = source_channel.strip().lower() if source_channel else None
         target = target_channel.strip().lower()
 

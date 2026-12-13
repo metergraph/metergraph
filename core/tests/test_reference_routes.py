@@ -92,3 +92,12 @@ def test_gateway_wire_must_be_an_explicit_usable_model_id():
     result = catalog.resolve_reference_route(model="source-name", source_channel="example-api", captured_at=AT, target_channel="vercel-ai-gateway", executed_at=AT)
     assert result.status == "unavailable"
     assert result.wire_model is None
+
+
+def test_invalid_capture_time_does_not_abort_reference_screening():
+    route = load_catalog().resolve_reference_route(
+        model="MiniMax-M3.1-Flash", target_channel="vercel-ai-gateway",
+        captured_at="not-a-time", executed_at=AT,
+    )
+    assert route.status == "unavailable"
+    assert route.reason == "invalid_time"
