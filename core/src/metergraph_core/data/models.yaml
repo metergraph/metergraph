@@ -1,4 +1,4 @@
-version: '2026-11-30'
+version: '2026-12-14'
 # Training use of customer inputs and outputs under each serving provider's
 # default terms. A pair left out resolves to unknown. A gateway or cloud host
 # follows its own terms, never the model publisher's. No policy verifies an
@@ -556,7 +556,14 @@ models:
   display_name: Inkling 2 Mini
   released: '2026-11-20'
   publisher: thinkingmachines
-  routes: []
+  routes:
+  - key: default:thinkingmachines/inkling-2-mini
+    id: thinkingmachines/inkling-2-mini
+    provider: vercel
+    model_id: thinkingmachines/inkling-2-mini
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
 - canonical_id: alibaba/qwen3.8-flash
   display_name: Qwen 3.8 Flash
   publisher: alibaba
@@ -1172,6 +1179,30 @@ models:
     execution_profiles:
     - default
     display_name: GPT-6.2 Astra (direct)
+- canonical_id: openai/gpt-6.3-astra
+  display_name: GPT-6.3 Astra
+  publisher: openai
+  released: '2026-12-11'  # https://developers.openai.com/api/docs/models/gpt-6.3-astra
+  routes:
+  - key: default:openai/gpt-6.3-astra
+    id: openai/gpt-6.3-astra
+    provider: vercel
+    model_id: openai/gpt-6.3-astra
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
+- canonical_id: deepseek/deepseek-v4.1-flash-1214
+  display_name: DeepSeek V4.1 Flash 1214
+  publisher: deepseek
+  released: '2026-12-14'  # https://vercel.com/changelog/deepseek-v4-1-flash-1214-now-available-on-ai-gateway
+  routes:
+  - key: default:deepseek/deepseek-v4.1-flash-1214
+    id: deepseek/deepseek-v4.1-flash-1214
+    provider: vercel
+    model_id: deepseek/deepseek-v4.1-flash-1214
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
 execution_profiles:
 - id: default
   routes:
@@ -1267,6 +1298,10 @@ execution_profiles:
   - default:openai/gpt-5.4
   - default:google/gemini-4-neon
 
+  - default:openai/gpt-6.3-astra
+  - default:deepseek/deepseek-v4.1-flash-1214
+  - default:thinkingmachines/inkling-2-mini
+
 - id: bedrock
   routes:
   - bedrock:anthropic/claude-sonnet-5
@@ -1355,6 +1390,10 @@ offer_groups:
   - default:openai/gpt-5.4
   - default:google/gemini-4-neon
   - default:openai/gpt-6.1-terra
+  - default:openai/gpt-6.3-astra
+  - default:deepseek/deepseek-v4.1-flash-1214
+  - default:thinkingmachines/inkling-2-mini
+
 - id: fireworks
   credential: FIREWORKS_API_KEY
   routes:

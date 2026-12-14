@@ -74,7 +74,7 @@ GOLDEN_PRICE_ID = "openai/gpt-5.4-mini:openai-api:global:2026-03-17"
 GOLDEN_PINNED_PRICE_ID = "openai/gpt-6.1-sol:aws-bedrock:us-east-1:2026-09-29"
 GOLDEN_RETRIEVAL_COST = "14.00000000"
 GOLDEN_RETRIEVAL_PRICE_ID = "google-api:google_search_grounding:global:2026-08-26"
-CATALOG_VERSION = "2026-12-12"
+CATALOG_VERSION = "2026-12-14"
 # A same-day catalog revision keeps the ISO verification date (catalog-maintenance.md).
 PRICING_VERIFIED_AT = "2026-12-12"
 
@@ -330,7 +330,7 @@ def _verify_isolated_install(wheel: Path) -> None:
         assert agent.retrieval_cost_usd == Decimal("0.0075"), agent
         assert agent.search_units == 3, agent
         registry = load_model_registry()
-        assert registry.version == "2026-11-30", registry.version
+        assert registry.version == "2026-12-14", registry.version
         gateway_policy = registry.effective_training_policy(
             "default:openai/gpt-5.6-sol"
         )
@@ -348,7 +348,7 @@ def _verify_isolated_install(wheel: Path) -> None:
         assert mistral_candidates == ["mistral:mistral-small-2603"], mistral_candidates
         assert registry.offer_groups["mistral-direct"].credential == "MISTRAL_API_KEY"
         gateway_candidates = [route.id for route in registry.candidates("gateway")]
-        assert len(gateway_candidates) == 66, len(gateway_candidates)
+        assert len(gateway_candidates) == 69, len(gateway_candidates)
         assert gateway_candidates[:2] == [
             "anthropic/claude-sonnet-5",
             "anthropic/claude-opus-5",

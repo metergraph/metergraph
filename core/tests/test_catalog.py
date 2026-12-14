@@ -44,6 +44,9 @@ def test_prices_yaml_parses():
     ("thinkingmachines", "thinkingmachines/Inkling-2-Mini", "2026-12-10", "0.37500000"),
     ("thinkingmachines", "thinkingmachines/Inkling-2-Mini", "2026-12-11", "0.65000000"),
     ("vercel", "thinkingmachines/inkling-2-mini", "2026-12-11", "0.37500000"),
+    ("vercel", "openai/gpt-6.3-astra", "2026-12-14", "76.00000000"),
+    ("vercel", "deepseek/deepseek-v4.1-flash-1214", "2026-12-14", "0.50000000"),
+    ("vercel", "particle/particle-1", "2026-12-14", "0.57000000"),
 ])
 def test_december_refresh_prices_served_model_and_date(provider, model, day, expected):
     result = SNAPSHOT.cost(
