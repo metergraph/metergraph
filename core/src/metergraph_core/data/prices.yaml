@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-12"
+version: "2026-12-14"
 currency: USD
 pricing_verified_at: "2026-12-12"
 models:
@@ -728,10 +728,13 @@ models:
 
   - canonical_id: openai/gpt-6.3-astra
     publisher: openai
+    family: {id: openai/gpt-astra, display_name: GPT Astra}
     aliases:
       - {provider: openai, alias: gpt-6.3-astra, channel: openai-api}
       - {provider: litellm, alias: gpt-6.3-astra, channel: openai-api}
       - {provider: unknown, alias: gpt-6.3-astra, channel: openai-api}
+      - {provider: vercel, alias: openai/gpt-6.3-astra, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true, input_includes_cache_write: true}}
+      - {provider: openai, alias: openai/gpt-6.3-astra, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true, input_includes_cache_write: true}}
       - {provider: bedrock, alias: global.openai.gpt-6.3-astra, channel: aws-bedrock, price_region: global}
       - {provider: bedrock, alias: us.openai.gpt-6.3-astra, channel: aws-bedrock-geo, price_region: global}
       - {provider: bedrock, alias: openai.gpt-6.3-astra, channel: aws-bedrock, price_region: us-east-1}
@@ -763,6 +766,16 @@ models:
             cache_write_5m_per_mtok: 20.0
             cache_write_1h_per_mtok: 40.0
         source_url: https://developers.openai.com/api/docs/models/gpt-6.3-astra
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-11"
+        input_per_mtok: 8.00
+        output_per_mtok: 40.00
+        cache_read_per_mtok: 0.40
+        cache_write_5m_per_mtok: 10.00
+        rules:
+          long_context: {threshold: 272000, input_multiplier: 2, output_multiplier: 1.5}
+        source_url: https://ai-gateway.vercel.sh/v1/models
       # Standard tier only; the 5m field stores AWS's 30-minute cache-write rate.
       - channel: aws-bedrock-geo
         region: global
@@ -7595,6 +7608,24 @@ models:
         input_per_mtok: 0.00
         output_per_mtok: 0.00
         source_url: https://vercel.com/ai-gateway/models/nemotron-3.5-lightning-free
+
+  - canonical_id: deepseek/deepseek-v4.1-flash-1214
+    publisher: deepseek
+    family: {id: deepseek/deepseek-flash, display_name: DeepSeek Flash}
+    aliases:
+      - {provider: vercel, alias: deepseek/deepseek-v4.1-flash-1214, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
+      - {provider: deepseek, alias: deepseek/deepseek-v4.1-flash-1214, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
+    prices:
+      # First observed gateway rate; provider rates may differ.
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-14"
+        input_per_mtok: 0.10
+        output_per_mtok: 0.40
+        cache_read_per_mtok: 0.002
+        rules:
+          varies_by_provider: true
+        source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: deepseek/deepseek-v4.1-flash-1017
     publisher: deepseek
@@ -15050,6 +15081,7 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-11-10"
+        effective_to: "2026-12-14"
         input_per_mtok: 0.25
         output_per_mtok: 1.00
         cache_read_per_mtok: 0.03
@@ -15057,6 +15089,15 @@ models:
           off_peak_discount:
             multiplier: 0.5
             peak_minutes_utc: [[480, 30]]
+        source_url: https://ai-gateway.vercel.sh/v1/models
+
+      # First observed gateway rate, not the date it changed.
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-14"
+        input_per_mtok: 0.07
+        output_per_mtok: 0.50
+        cache_read_per_mtok: 0.03
         source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: google/gemini-4-carbon
