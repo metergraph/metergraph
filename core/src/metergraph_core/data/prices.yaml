@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-14"
+version: "2026-12-15"
 currency: USD
-pricing_verified_at: "2026-12-12"
+pricing_verified_at: "2026-12-15"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -11147,6 +11147,9 @@ models:
       - {provider: zai, alias: glm-5.4, channel: zai-api}
       - {provider: unknown, alias: glm-5.4, channel: zai-api}
       - {provider: litellm, alias: glm-5.4, channel: zai-api}
+      # Callable only through these inference profiles; there is no In-Region route.
+      - {provider: bedrock, alias: global.zai.glm-5.4, channel: aws-bedrock, price_region: global}
+      - {provider: bedrock, alias: us.zai.glm-5.4, channel: aws-bedrock-geo, price_region: global}
     prices:
       # First verified Z.ai rate, not its launch date.
       - channel: zai-api
@@ -11156,6 +11159,23 @@ models:
         output_per_mtok: 4.4
         cache_read_per_mtok: 0.26
         source_url: https://docs.z.ai/guides/overview/pricing
+      # Standard tier only; the 5m field stores AWS's 30-minute cache-write rate.
+      - channel: aws-bedrock
+        region: global
+        effective_from: "2026-12-04"
+        input_per_mtok: 1.40
+        output_per_mtok: 4.40
+        cache_read_per_mtok: 0.26
+        cache_write_5m_per_mtok: 1.75
+        source_url: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-4.html
+      - channel: aws-bedrock-geo
+        region: global
+        effective_from: "2026-12-04"
+        input_per_mtok: 1.54
+        output_per_mtok: 4.84
+        cache_read_per_mtok: 0.286
+        cache_write_5m_per_mtok: 1.925
+        source_url: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-4.html
   - canonical_id: zai/glm-5v-turbo
     publisher: zai
     aliases:
