@@ -551,6 +551,30 @@ models:
   released: '2026-03-02'
   publisher: alibaba
   routes: []
+# https://huggingface.co/Qwen/Qwen3.5-4B
+- canonical_id: alibaba/qwen3.5-4b
+  display_name: Qwen 3.5 4B
+  released: '2026-03-02'
+  publisher: alibaba
+  routes: []
+# https://huggingface.co/Qwen/Qwen3.5-2B
+- canonical_id: alibaba/qwen3.5-2b
+  display_name: Qwen 3.5 2B
+  released: '2026-03-02'
+  publisher: alibaba
+  routes: []
+# https://huggingface.co/google/gemma-4-E2B-it
+- canonical_id: google/gemma-4-e2b-it
+  display_name: Gemma 4 E2B
+  released: '2026-04-02'
+  publisher: google
+  routes: []
+# https://huggingface.co/google/gemma-4-12B-it
+- canonical_id: google/gemma-4-12b-it
+  display_name: Gemma 4 12B
+  released: '2026-06-03'
+  publisher: google
+  routes: []
 # https://huggingface.co/google/gemma-4-E4B-it
 - canonical_id: google/gemma-4-e4b-it
   display_name: Gemma 4 E4B
