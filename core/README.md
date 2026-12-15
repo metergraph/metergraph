@@ -63,6 +63,23 @@ For price lookup, token-only response pricing, missing-data rules, gateway
 billing evidence, and model metadata, see the
 [pricing and model reference](https://github.com/metergraph/metergraph/blob/main/core/docs/usage.md).
 
+## Identify batch variants
+
+Use `is_batch_model(model_id)` to identify a dedicated `-batch` model ID.
+A model that also offers a batch discount can still serve synchronous requests.
+For a synchronous picker, filter both canonical IDs and Gateway aliases in one call:
+
+```python
+from datetime import datetime, timezone
+from metergraph_core import catalog_gateway_routes, load_catalog, load_model_registry
+
+routes = catalog_gateway_routes(
+    load_model_registry(), load_catalog(), at=datetime.now(timezone.utc), include_batch=False
+)
+```
+
+The default includes batch variants. Both modes leave pricing lookups unchanged.
+
 ## Serving real-time requests
 
 Prepare catalogs once before accepting traffic. Request handlers then call

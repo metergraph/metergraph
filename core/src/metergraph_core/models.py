@@ -805,8 +805,17 @@ def _alias_in_effect(alias: Mapping[str, Any], when: datetime) -> bool:
     )
 
 
+def is_batch_model(model_id: str) -> bool:
+    """Whether an ID names a dedicated batch variant under the catalog naming convention.
+
+    A regular model may also support discounted batch pricing. That capability
+    alone does not make its ID a batch variant.
+    """
+    return model_id.strip().lower().endswith("-batch")
+
+
 def catalog_gateway_routes(
-    registry: ModelRegistry, catalog: LoadedCatalog, *, at: datetime
+    registry: ModelRegistry, catalog: LoadedCatalog, *, at: datetime, include_batch: bool = True
 ) -> tuple[ModelRoute, ...]:
     """Every AI Gateway route the catalog prices at ``at``, read from the
     catalog alone: the routes the registry's ``gateway`` group lists, in its
@@ -823,6 +832,10 @@ def catalog_gateway_routes(
     the registry's model when it has one and by its canonical id when not,
     with no training policy of its own; pass it to
     :meth:`ModelRegistry.effective_training_policy` to resolve one.
+
+    Set ``include_batch=False`` to omit dedicated batch variants, checking
+    both the canonical model ID and the Gateway spelling. This preserves
+    the remaining route order and leaves catalog pricing unchanged.
 
     ``registry`` is not changed, and its version, offer groups and
     validation keep their meaning: derived routes are not added to it."""
@@ -867,6 +880,8 @@ def catalog_gateway_routes(
         ):
             continue
         canonical_id = resolved.canonical_model
+        if not include_batch and (is_batch_model(canonical_id) or is_batch_model(name)):
+            continue
         route = static.get(key)
         if route is not None:
             if route.canonical_id == canonical_id and profile in route.execution_profiles:
