@@ -233,7 +233,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-12-14"
+    assert registry.version == "2026-12-15"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -334,7 +334,7 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 94
+    assert len(registry.routes_for_execution_profile("default")) == 95
     assert len(registry.routes_for_execution_profile("bedrock")) == 8
 
 
@@ -1050,6 +1050,7 @@ def test_inkling_tinker_route_and_price():
     ('route_key', 'canonical_id', 'input_rate', 'output_rate'),
     [
         ('default:google/gemini-4-neon', 'google/gemini-4-neon', '3.00', '15.00'),
+        ('default:openai/gpt-4.1', 'openai/gpt-4.1', '2.00', '8.00'),
         ('default:openai/gpt-5.4', 'openai/gpt-5.4', '2.50', '15.00'),
     ],
 )
