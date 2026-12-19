@@ -8,7 +8,7 @@
 # source_url and open a PR. CI validates structure and date overlaps.
 version: "2026-12-18"
 currency: USD
-pricing_verified_at: "2026-12-15"
+pricing_verified_at: "2026-12-16"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -2739,6 +2739,7 @@ models:
       - channel: google-api
         region: global
         effective_from: "2026-12-01"
+        effective_to: "2026-12-15"
         input_per_mtok: 4.00
         output_per_mtok: 20.00
         cache_read_per_mtok: 0.20
@@ -2746,6 +2747,30 @@ models:
         batch_output_per_mtok: 10.00
         batch_cache_read_per_mtok: 0.10
         source_url: https://ai.google.dev/gemini-api/docs/pricing
+      # Routed to gemini-4-carbon; mirrors its google-api rows.
+      - channel: google-api
+        region: global
+        effective_from: "2026-12-15"
+        effective_to: "2027-01-12"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
+        batch_input_per_mtok: 2.00
+        batch_output_per_mtok: 10.00
+        batch_cache_read_per_mtok: 0.10
+        source_url: https://aistudio.google.com/docs/changelog
+      - channel: google-api
+        region: global
+        effective_from: "2027-01-12"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
+        cache_write_5m_per_mtok: 5.00
+        batch_input_per_mtok: 2.00
+        batch_output_per_mtok: 10.00
+        batch_cache_read_per_mtok: 0.10
+        batch_cache_write_5m_per_mtok: 2.50
+        source_url: https://aistudio.google.com/docs/changelog
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-10-13"
@@ -3013,12 +3038,23 @@ models:
       - channel: google-api
         region: global
         effective_from: "2025-06-17"
+        effective_to: "2026-12-01"
         input_per_mtok: 0.30
         output_per_mtok: 2.50
         cache_read_per_mtok: 0.03
         batch_input_per_mtok: 0.15
         batch_output_per_mtok: 1.25
         source_url: https://ai.google.dev/gemini-api/docs/pricing
+      # Routed to gemini-3.5-flash-lite; mirrors its google-api row.
+      - channel: google-api
+        region: global
+        effective_from: "2026-12-01"
+        input_per_mtok: 0.30
+        output_per_mtok: 2.50
+        cache_read_per_mtok: 0.03
+        batch_input_per_mtok: 0.15
+        batch_output_per_mtok: 1.25
+        source_url: https://aistudio.google.com/docs/changelog
       # Gateway cache reads are cheaper than Google direct ($0.03 vs $0.075/Mtok).
       - channel: vercel-ai-gateway
         region: global
@@ -15202,12 +15238,25 @@ models:
       - channel: google-api
         region: global
         effective_from: "2026-12-01"
+        effective_to: "2027-01-12"
         input_per_mtok: 4.00
         output_per_mtok: 20.00
         cache_read_per_mtok: 0.20
         batch_input_per_mtok: 2.00
         batch_output_per_mtok: 10.00
         batch_cache_read_per_mtok: 0.10
+        source_url: https://aistudio.google.com/docs/pricing
+      - channel: google-api
+        region: global
+        effective_from: "2027-01-12"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
+        cache_write_5m_per_mtok: 5.00
+        batch_input_per_mtok: 2.00
+        batch_output_per_mtok: 10.00
+        batch_cache_read_per_mtok: 0.10
+        batch_cache_write_5m_per_mtok: 2.50
         source_url: https://aistudio.google.com/docs/pricing
       # Until 2026-11-17, the gateway listed no cache-read rate, so cache reads billed at its input rate.
       - channel: vercel-ai-gateway
@@ -15277,12 +15326,25 @@ models:
       - channel: google-api
         region: global
         effective_from: "2026-11-12"
+        effective_to: "2027-01-12"
         input_per_mtok: 1.50
         output_per_mtok: 7.50
         cache_read_per_mtok: 0.075
         batch_input_per_mtok: 0.75
         batch_output_per_mtok: 3.75
         batch_cache_read_per_mtok: 0.0375
+        source_url: https://aistudio.google.com/docs/pricing
+      - channel: google-api
+        region: global
+        effective_from: "2027-01-12"
+        input_per_mtok: 1.50
+        output_per_mtok: 7.50
+        cache_read_per_mtok: 0.075
+        cache_write_5m_per_mtok: 1.875
+        batch_input_per_mtok: 0.75
+        batch_output_per_mtok: 3.75
+        batch_cache_read_per_mtok: 0.0375
+        batch_cache_write_5m_per_mtok: 0.9375
         source_url: https://aistudio.google.com/docs/pricing
       # Until 2026-11-17, the gateway listed no cache-read rate, so cache reads billed at its input rate.
       - channel: vercel-ai-gateway
@@ -15332,12 +15394,25 @@ models:
       - channel: google-api
         region: global
         effective_from: "2026-11-18"
+        effective_to: "2027-01-12"
         input_per_mtok: 3.00
         output_per_mtok: 15.00
         cache_read_per_mtok: 0.15
         batch_input_per_mtok: 1.50
         batch_output_per_mtok: 7.50
         batch_cache_read_per_mtok: 0.075
+        source_url: https://aistudio.google.com/docs/pricing
+      - channel: google-api
+        region: global
+        effective_from: "2027-01-12"
+        input_per_mtok: 3.00
+        output_per_mtok: 15.00
+        cache_read_per_mtok: 0.15
+        cache_write_5m_per_mtok: 3.75
+        batch_input_per_mtok: 1.50
+        batch_output_per_mtok: 7.50
+        batch_cache_read_per_mtok: 0.075
+        batch_cache_write_5m_per_mtok: 1.875
         source_url: https://aistudio.google.com/docs/pricing
       - channel: vercel-ai-gateway
         region: global
