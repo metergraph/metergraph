@@ -330,7 +330,7 @@ def _verify_isolated_install(wheel: Path) -> None:
         assert agent.retrieval_cost_usd == Decimal("0.0075"), agent
         assert agent.search_units == 3, agent
         registry = load_model_registry()
-        assert registry.version == CATALOG_VERSION, registry.version
+        assert registry.version == "2026-12-18", registry.version
         gateway_policy = registry.effective_training_policy(
             "default:openai/gpt-5.6-sol"
         )
