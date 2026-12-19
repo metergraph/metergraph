@@ -58,6 +58,7 @@ _DIRECT_CHANNEL_BY_PROVIDER = {
     "fireworks": "fireworks-api",
     "bedrock": "aws-bedrock",
     "deepseek": "deepseek-api",
+    "deepinfra": "deepinfra-api",
     "perplexity-ai": "perplexity-api",
     "perplexity-agent": "perplexity-agent-api",
     "x-ai": "xai-api",

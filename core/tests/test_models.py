@@ -334,7 +334,7 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 95
+    assert len(registry.routes_for_execution_profile("default")) == 96
     assert len(registry.routes_for_execution_profile("bedrock")) == 8
 
 
