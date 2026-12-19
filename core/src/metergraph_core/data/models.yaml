@@ -1,4 +1,4 @@
-version: '2026-12-18'
+version: '2026-12-19'
 # Training use of customer inputs and outputs under each serving provider's
 # default terms. A pair left out resolves to unknown. A gateway or cloud host
 # follows its own terms, never the model publisher's. No policy verifies an
@@ -1122,6 +1122,18 @@ models:
     pricing_channel: vercel-ai-gateway
     execution_profiles:
     - default
+- canonical_id: alibaba/qwen4-35b-a3b
+  display_name: Qwen4 35B A3B
+  publisher: alibaba
+  released: '2026-12-04'
+  routes:
+  - key: default:alibaba/qwen4-35b-a3b
+    id: alibaba/qwen4-35b-a3b
+    provider: vercel
+    model_id: alibaba/qwen4-35b-a3b
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
 - canonical_id: alibaba/qwen3.8-max
   display_name: Qwen3.8 Max
   publisher: alibaba
@@ -1358,6 +1370,7 @@ execution_profiles:
   - default:google/gemini-4-carbon
   - default:google/gemini-4-hydrogen
   - default:alibaba/qwen4-max
+  - default:alibaba/qwen4-35b-a3b
   - default:openai/gpt-6.2-sol
   - default:openai/gpt-6.2-astra
   - default:openai:gpt-6.2-sol
@@ -1454,6 +1467,7 @@ offer_groups:
   - default:google/gemini-4-carbon
   - default:google/gemini-4-hydrogen
   - default:alibaba/qwen4-max
+  - default:alibaba/qwen4-35b-a3b
   - default:openai/gpt-6.2-sol
   - default:openai/gpt-6.2-astra
   - default:openai/gpt-4.1
