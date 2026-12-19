@@ -1,4 +1,4 @@
-version: '2026-12-15'
+version: '2026-12-18'
 # Training use of customer inputs and outputs under each serving provider's
 # default terms. A pair left out resolves to unknown. A gateway or cloud host
 # follows its own terms, never the model publisher's. No policy verifies an
@@ -587,6 +587,19 @@ models:
   released: '2025-03-18'
   publisher: nvidia
   routes: []
+# https://vercel.com/ai-gateway/models/nvidia/nemotron-3.5-lightning
+- canonical_id: nvidia/nemotron-3.5-lightning
+  display_name: NVIDIA Nemotron 3.5 Lightning
+  released: '2026-08-11'
+  publisher: nvidia
+  routes:
+  - key: default:nvidia/nemotron-3.5-lightning
+    id: nvidia/nemotron-3.5-lightning
+    provider: vercel
+    model_id: nvidia/nemotron-3.5-lightning
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
 # https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2
 - canonical_id: nvidia/nemotron-nano-9b-v2
   display_name: NVIDIA Nemotron Nano 9B v2
@@ -1356,6 +1369,7 @@ execution_profiles:
   - default:openai/gpt-6.3-astra
   - default:deepseek/deepseek-v4.1-flash-1214
   - default:thinkingmachines/inkling-2-mini
+  - default:nvidia/nemotron-3.5-lightning
 
 - id: bedrock
   routes:
@@ -1449,6 +1463,7 @@ offer_groups:
   - default:openai/gpt-6.3-astra
   - default:deepseek/deepseek-v4.1-flash-1214
   - default:thinkingmachines/inkling-2-mini
+  - default:nvidia/nemotron-3.5-lightning
 
 - id: fireworks
   credential: FIREWORKS_API_KEY

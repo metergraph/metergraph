@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-16"
+version: "2026-12-18"
 currency: USD
 pricing_verified_at: "2026-12-16"
 models:
@@ -9769,6 +9769,17 @@ models:
         rules:
           varies_by_provider: true
         source_url: https://openrouter.ai/api/v1/models
+  - canonical_id: alibaba/qwen3.5-4b
+    publisher: alibaba
+    aliases:
+      - {provider: deepinfra, alias: Qwen/Qwen3.5-4B, channel: deepinfra-api}
+    prices:
+      - channel: deepinfra-api
+        region: global
+        effective_from: "2026-12-18"
+        input_per_mtok: 0.03
+        output_per_mtok: 0.15
+        source_url: https://api.deepinfra.com/models/list
   - canonical_id: nvidia/nemotron-3.5-lightning
     publisher: nvidia
     aliases:
@@ -9788,6 +9799,7 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-10-20"
+        effective_to: "2026-12-18"
         input_per_mtok: 0.05
         output_per_mtok: 0.2
         cache_read_per_mtok: 0.01
@@ -9798,9 +9810,30 @@ models:
       - channel: openrouter-api
         region: global
         effective_from: "2026-10-20"
+        effective_to: "2026-12-18"
         input_per_mtok: 0.07
         output_per_mtok: 0.2
         cache_read_per_mtok: 0.04
+        rules:
+          varies_by_provider: true
+        source_url: https://openrouter.ai/api/v1/models
+
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-18"
+        input_per_mtok: 0.06
+        output_per_mtok: 0.16
+        cache_read_per_mtok: 0.03
+        rules:
+          varies_by_provider: true
+        source_url: https://ai-gateway.vercel.sh/v1/models
+
+      - channel: openrouter-api
+        region: global
+        effective_from: "2026-12-18"
+        input_per_mtok: 0.02
+        output_per_mtok: 0.096
+        cache_read_per_mtok: 0.01
         rules:
           varies_by_provider: true
         source_url: https://openrouter.ai/api/v1/models
