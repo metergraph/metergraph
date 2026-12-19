@@ -233,7 +233,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-12-18"
+    assert registry.version == "2026-12-19"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -334,7 +334,7 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 96
+    assert len(registry.routes_for_execution_profile("default")) == 97
     assert len(registry.routes_for_execution_profile("bedrock")) == 8
 
 

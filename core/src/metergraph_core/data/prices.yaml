@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-18"
+version: "2026-12-19"
 currency: USD
 pricing_verified_at: "2026-12-16"
 models:
@@ -6064,6 +6064,29 @@ models:
         output_per_mtok: 6.00
         cache_read_per_mtok: 0.25
         source_url: https://fireworks.ai/models/fireworks/qwen3p8-max
+  - canonical_id: alibaba/qwen4-35b-a3b
+    publisher: alibaba
+    aliases:
+      - {provider: alibaba, alias: qwen4-35b-a3b, channel: alibaba-api}
+      - {provider: vercel, alias: alibaba/qwen4-35b-a3b, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true, input_includes_cache_write: true}}
+    prices:
+      # Singapore (International) list rates, following the Alibaba API default.
+      - channel: alibaba-api
+        region: global
+        effective_from: "2026-12-19"
+        input_per_mtok: 0.06
+        output_per_mtok: 0.36
+        cache_read_per_mtok: 0.003
+        cache_write_5m_per_mtok: 0.075
+        cache_write_1h_per_mtok: 0.12
+        source_url: https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen4-35b-a3b
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-19"
+        input_per_mtok: 0.06
+        output_per_mtok: 0.36
+        cache_read_per_mtok: 0.003
+        source_url: https://ai-gateway.vercel.sh/v1/models
   - canonical_id: alibaba/qwen4-max
     publisher: alibaba
     family: {id: alibaba/qwen-max, display_name: Qwen Max}
