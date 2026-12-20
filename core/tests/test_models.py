@@ -334,7 +334,11 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 97
+    assert len(registry.routes_for_execution_profile("default")) == 98
+    deepinfra = registry.candidates("deepinfra-direct")
+    assert [(route.model_id, route.pricing_channel) for route in deepinfra] == [
+        ("Qwen/Qwen3.5-4B", "deepinfra-api")
+    ]
     assert len(registry.routes_for_execution_profile("bedrock")) == 8
 
 
