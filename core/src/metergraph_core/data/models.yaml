@@ -19,6 +19,11 @@ provider_defaults:
       training_policy:
         training_on_customer_data: prohibited
         source: https://aws.amazon.com/bedrock/faqs/
+  deepinfra:
+    deepinfra-api:
+      training_policy:
+        training_on_customer_data: prohibited
+        source: https://deepinfra.com/terms
   fireworks:
     fireworks-api:
       training_policy:
