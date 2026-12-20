@@ -27,13 +27,14 @@ EXECUTION_PROFILES = frozenset({"default", "bedrock"})
 # "moonshotai", the name its catalog aliases carry ("moonshot" is only an
 # input alias the catalog normalizes).
 ROUTE_PROVIDERS = frozenset(
-    {"anthropic", "azure_foundry", "bedrock", "fireworks", "mistral", "moonshotai", "openai", "tinker", "vercel"}
+    {"anthropic", "azure_foundry", "bedrock", "deepinfra", "fireworks", "mistral", "moonshotai", "openai", "tinker", "vercel"}
 )
 ROUTE_PROVIDER_CHANNELS = MappingProxyType(
     {
         "anthropic": "anthropic-api",
         "azure_foundry": "azure-foundry-global-standard",
         "bedrock": "aws-bedrock",
+        "deepinfra": "deepinfra-api",
         "fireworks": "fireworks-api",
         "mistral": "mistral-api",
         "moonshotai": "moonshot-api",
@@ -51,6 +52,7 @@ OFFER_GROUP_PROFILES = MappingProxyType(
         "anthropic-direct": "default",
         "moonshot-direct": "default",
         "mistral-direct": "default",
+        "deepinfra-direct": "default",
         "tinker-direct": "default",
         "bedrock": "bedrock",
     }
@@ -64,6 +66,7 @@ OFFER_GROUP_CREDENTIALS = MappingProxyType(
         "anthropic-direct": "ANTHROPIC_API_KEY",
         "moonshot-direct": "MOONSHOT_API_KEY",
         "mistral-direct": "MISTRAL_API_KEY",
+        "deepinfra-direct": "DEEPINFRA_API_KEY",
         "tinker-direct": "TINKER_API_KEY",
         "bedrock": None,
     }
@@ -77,6 +80,7 @@ OFFER_GROUP_PROVIDERS = MappingProxyType(
         "anthropic-direct": "anthropic",
         "moonshot-direct": "moonshotai",
         "mistral-direct": "mistral",
+        "deepinfra-direct": "deepinfra",
         "tinker-direct": "tinker",
         "bedrock": "bedrock",
     }

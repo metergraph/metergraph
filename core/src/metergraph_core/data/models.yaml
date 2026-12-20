@@ -19,6 +19,11 @@ provider_defaults:
       training_policy:
         training_on_customer_data: prohibited
         source: https://aws.amazon.com/bedrock/faqs/
+  deepinfra:
+    deepinfra-api:
+      training_policy:
+        training_on_customer_data: prohibited
+        source: https://deepinfra.com/terms
   fireworks:
     fireworks-api:
       training_policy:
@@ -537,8 +542,7 @@ models:
     pricing_channel: vercel-ai-gateway
     execution_profiles:
     - default
-# Open-weight identities only. Training and serving require a separate host;
-# no API route or per-token price is implied by these entries.
+# Open-weight models. Hosted routes are listed where available.
 # https://huggingface.co/Qwen/Qwen3.8-27B
 - canonical_id: alibaba/qwen3.8-27b
   display_name: Qwen 3.8 27B
@@ -556,7 +560,14 @@ models:
   display_name: Qwen 3.5 4B
   released: '2026-03-02'
   publisher: alibaba
-  routes: []
+  routes:
+  - key: default:deepinfra:qwen3.5-4b
+    id: deepinfra:qwen3.5-4b
+    provider: deepinfra
+    model_id: Qwen/Qwen3.5-4B
+    pricing_channel: deepinfra-api
+    execution_profiles:
+    - default
 # https://huggingface.co/Qwen/Qwen3.5-2B
 - canonical_id: alibaba/qwen3.5-2b
   display_name: Qwen 3.5 2B
@@ -1366,6 +1377,7 @@ execution_profiles:
   - default:particle/particle-1
   - default:alibaba/qwen3.8-max
   - default:mistral:mistral-small-2603
+  - default:deepinfra:qwen3.5-4b
   - default:tinker:inkling-2-small
   - default:google/gemini-4-carbon
   - default:google/gemini-4-hydrogen
@@ -1511,6 +1523,10 @@ offer_groups:
   routes:
   - default:moonshotai:kimi-k3.1-pro
   - default:moonshotai:kimi-k3.1-pro-highspeed
+- id: deepinfra-direct
+  credential: DEEPINFRA_API_KEY
+  routes:
+  - default:deepinfra:qwen3.5-4b
 - id: mistral-direct
   credential: MISTRAL_API_KEY
   routes:
