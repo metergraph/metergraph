@@ -761,6 +761,12 @@ def test_new_benchmark_candidates_are_priced_gateway_candidates(model, display_n
             "mistral", "mistral-small-2603", "mistral-api",
             datetime(2026, 10, 27, tzinfo=timezone.utc), "0.15", "0.60",
         ),
+        (
+            "deepinfra-direct", "DEEPINFRA_API_KEY",
+            "default:deepinfra:qwen3.5-4b", "alibaba/qwen3.5-4b",
+            "deepinfra", "Qwen/Qwen3.5-4B", "deepinfra-api",
+            datetime(2026, 12, 20, tzinfo=timezone.utc), "0.03", "0.15",
+        ),
     ],
 )
 def test_direct_only_routes_need_their_provider_credential(
@@ -1115,7 +1121,7 @@ def test_identity_only_model_does_not_satisfy_an_executable_route_reference(grou
 def test_open_weight_identities_do_not_imply_hosted_api_routes():
     registry = load_model_registry()
     for model_id in (
-        "alibaba/qwen3.8-27b", "alibaba/qwen3.5-9b",
+        "alibaba/qwen3.8-27b", "alibaba/qwen3.5-9b", "alibaba/qwen3.5-2b",
     ):
         model = registry.models[model_id]
         assert model.display_name

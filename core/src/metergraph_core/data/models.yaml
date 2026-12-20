@@ -542,8 +542,7 @@ models:
     pricing_channel: vercel-ai-gateway
     execution_profiles:
     - default
-# Open-weight identities only. Training and serving require a separate host;
-# no API route or per-token price is implied by these entries.
+# Open-weight models. Hosted routes are listed where available.
 # https://huggingface.co/Qwen/Qwen3.8-27B
 - canonical_id: alibaba/qwen3.8-27b
   display_name: Qwen 3.8 27B
