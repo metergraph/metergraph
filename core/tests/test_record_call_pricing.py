@@ -37,6 +37,17 @@ def test_zero_agent_searches_need_no_search_type():
     assert result.cost_usd == Decimal('.0005') and result.search_units == 0
 
 
+def test_perplexity_luna_cache_reads_and_writes_replace_input_charges():
+    result = price_call_from_record(record(
+        model='openai/gpt-6-luna', ts='2026-12-21T12:00:00Z',
+        input_tokens=25_255, output_tokens=100, cache_read_tokens=12_337,
+        cache_write_tokens=12_909, web_search_calls=0,
+    ))
+    assert result.status == 'priced'
+    assert result.token_cost.price.pricing_channel == 'perplexity-agent-api'
+    assert result.cost_usd == Decimal('.00178790')
+
+
 def test_agent_metadata_does_not_reprice_legacy_sonar():
     result = price_call_from_record(record(retrieval_api='sonar'))
     assert result.token_cost.price.pricing_channel == 'perplexity-api'
