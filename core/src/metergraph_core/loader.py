@@ -678,7 +678,7 @@ def parse_catalog(
                     value = _decimal(image_rates[field])
                     if value is None or not value.is_finite() or value < 0:
                         raise CatalogError(f"{canonical}: invalid image token rate {field}")
-            for tier in ("priority", "deferred"):
+            for tier in ("priority", "deferred", "flex"):
                 rates = (price.get("rules") or {}).get(tier)
                 if rates is None:
                     continue
