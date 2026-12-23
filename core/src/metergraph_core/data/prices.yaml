@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-23"
+version: "2026-12-23.1"
 currency: USD
-pricing_verified_at: "2026-12-16"
+pricing_verified_at: "2026-12-21"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -1974,6 +1974,30 @@ models:
         cache_write_5m_per_mtok: 5.50
         cache_write_1h_per_mtok: 8.80
         source_url: https://aws.amazon.com/bedrock/pricing/
+
+  - canonical_id: anthropic/claude-opus-5.6
+    publisher: anthropic
+    aliases:
+      - {provider: anthropic, alias: claude-opus-5-6, channel: anthropic-api}
+      - {provider: anthropic, alias: anthropic/claude-opus-5-6, channel: anthropic-api}
+      - {provider: litellm, alias: claude-opus-5-6, channel: anthropic-api}
+      - {provider: unknown, alias: claude-opus-5-6, channel: anthropic-api}
+    prices:
+      - channel: anthropic-api
+        region: global
+        effective_from: "2026-12-21"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
+        cache_write_5m_per_mtok: 5.00
+        cache_write_1h_per_mtok: 8.00
+        batch_input_per_mtok: 2.00
+        batch_output_per_mtok: 10.00
+        batch_cache_read_per_mtok: 0.10
+        batch_cache_write_5m_per_mtok: 2.50
+        batch_cache_write_1h_per_mtok: 4.00
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+
   - canonical_id: anthropic/claude-opus-5
     publisher: anthropic
     family: {id: anthropic/claude-opus, display_name: Claude Opus}
@@ -2274,6 +2298,29 @@ models:
         cache_read_per_mtok: 0.10
         cache_write_5m_per_mtok: 2.50
         source_url: https://vercel.com/ai-gateway/models/claude-sonnet-5.5
+
+  - canonical_id: anthropic/claude-sonnet-5.6
+    publisher: anthropic
+    aliases:
+      - {provider: anthropic, alias: claude-sonnet-5-6, channel: anthropic-api}
+      - {provider: anthropic, alias: anthropic/claude-sonnet-5-6, channel: anthropic-api}
+      - {provider: litellm, alias: claude-sonnet-5-6, channel: anthropic-api}
+      - {provider: unknown, alias: claude-sonnet-5-6, channel: anthropic-api}
+    prices:
+      - channel: anthropic-api
+        region: global
+        effective_from: "2026-12-21"
+        input_per_mtok: 2.00
+        output_per_mtok: 10.00
+        cache_read_per_mtok: 0.10
+        cache_write_5m_per_mtok: 2.50
+        cache_write_1h_per_mtok: 4.00
+        batch_input_per_mtok: 1.00
+        batch_output_per_mtok: 5.00
+        batch_cache_read_per_mtok: 0.05
+        batch_cache_write_5m_per_mtok: 1.25
+        batch_cache_write_1h_per_mtok: 2.00
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
 
   - canonical_id: anthropic/claude-haiku-5.5
     publisher: anthropic
@@ -9391,6 +9438,7 @@ models:
       - channel: meta-api
         region: global
         effective_from: "2026-11-20"
+        effective_to: "2026-12-16"
         input_per_mtok: 0.10
         output_per_mtok: 0.20
         cache_read_per_mtok: 0.002
@@ -9418,6 +9466,7 @@ models:
       - channel: meta-api
         region: global
         effective_from: "2026-11-20"
+        effective_to: "2026-12-16"
         input_per_mtok: 0.10
         output_per_mtok: 0.20
         cache_read_per_mtok: 0.002
@@ -15469,6 +15518,27 @@ models:
         output_per_mtok: 15.00
         cache_read_per_mtok: 0.15
         source_url: https://vercel.com/ai-gateway/models/google/gemini-4-neon
+
+  - canonical_id: google/gemini-helium
+    publisher: google
+    aliases:
+      - {provider: google, alias: gemini-helium, channel: google-api}
+      - {provider: google, alias: models/gemini-helium, channel: google-api}
+      - {provider: litellm, alias: gemini-helium, channel: google-api}
+      - {provider: litellm, alias: models/gemini-helium, channel: google-api}
+      - {provider: unknown, alias: gemini-helium, channel: google-api}
+      - {provider: unknown, alias: models/gemini-helium, channel: google-api}
+    prices:
+      - channel: google-api
+        region: global
+        effective_from: "2026-12-18"
+        input_per_mtok: 1.50
+        output_per_mtok: 7.50
+        cache_read_per_mtok: 0.075
+        batch_input_per_mtok: 0.75
+        batch_output_per_mtok: 3.75
+        batch_cache_read_per_mtok: 0.0375
+        source_url: https://aistudio.google.com/docs/pricing
 
   - canonical_id: google/gemini-omni-1.2-flash
     publisher: google

@@ -28,7 +28,7 @@ def test_prices_yaml_parses():
     assert VERSION
     assert DOC["models"]
     assert LOADED.currency == "USD"
-    assert LOADED.pricing_verified_at.isoformat() == "2026-12-16"
+    assert LOADED.pricing_verified_at.isoformat() == "2026-12-21"
 
 
 @pytest.mark.parametrize("provider,model,day,expected", [
