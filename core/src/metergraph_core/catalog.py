@@ -640,7 +640,11 @@ def _tier_rates(price: Price | None, at: datetime, tier: str) -> Mapping[str, An
     if tier == "priority":
         if (price.publisher, price.pricing_channel) not in {
             ("openai", "openai-api"), ("google", "google-vertex-ai"),
+            ("openai", "perplexity-agent-api"),
         }:
+            return None
+    elif tier == "flex":
+        if price.pricing_channel != "perplexity-agent-api":
             return None
     elif tier != "deferred" or (price.publisher, price.pricing_channel, price.region) != (
         "google", "google-vertex-ai", "global"
@@ -736,7 +740,7 @@ def _price_tokens(
     openai_flex = flex and price.publisher == "openai" and price.pricing_channel == "openai-api"
     explicit_tier = service_tier
     tier_rates = (_tier_rates(price, at, explicit_tier)
-                  if service_tier in ("priority", "deferred") and not batch else None)
+                  if service_tier in ("priority", "deferred", "flex") and not batch else None)
     if tier_rates is not None:
         limit = tier_rates.get("max_input_tokens")
         if limit is not None and input_count > limit:
