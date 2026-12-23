@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-21.1"
+version: "2026-12-23.1"
 currency: USD
 pricing_verified_at: "2026-12-21"
 models:
@@ -180,6 +180,18 @@ models:
           input_includes_cache_read: true
           input_includes_cache_write: true
           long_context: {threshold: 272000, input_multiplier: 2, output_multiplier: 1.5}
+          priority:
+            effective_from: "2026-12-21"
+            input_per_mtok: 0.20
+            output_per_mtok: 1.00
+            cache_read_per_mtok: 0.02
+            cache_write_5m_per_mtok: 0.25
+          flex:
+            effective_from: "2026-12-21"
+            input_per_mtok: 0.05
+            output_per_mtok: 0.25
+            cache_read_per_mtok: 0.005
+            cache_write_5m_per_mtok: 0.0625
         source_url: https://docs.perplexity.ai/docs/agent-api/models
       - channel: openai-api
         region: global

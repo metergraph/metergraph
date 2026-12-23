@@ -37,15 +37,50 @@ def test_zero_agent_searches_need_no_search_type():
     assert result.cost_usd == Decimal('.0005') and result.search_units == 0
 
 
-def test_perplexity_luna_cache_reads_and_writes_replace_input_charges():
+@pytest.mark.parametrize('tier,total,applied', [
+    (None, '.00178790', 'standard'), ('default', '.00178790', 'standard'),
+    ('auto', '.00178790', 'standard'), ('standard', '.00178790', 'standard'),
+    ('priority', '.00357579', 'priority'), ('fast', '.00357579', 'priority'),
+    ('flex', '.00089395', 'flex'),
+])
+def test_perplexity_luna_cache_reads_and_writes_replace_input_charges(tier, total, applied):
     result = price_call_from_record(record(
         model='openai/gpt-6-luna', ts='2026-12-21T12:00:00Z',
         input_tokens=25_255, output_tokens=100, cache_read_tokens=12_337,
-        cache_write_tokens=12_909, web_search_calls=0,
+        cache_write_tokens=12_909, web_search_calls=0, service_tier=tier,
     ))
     assert result.status == 'priced'
     assert result.token_cost.price.pricing_channel == 'perplexity-agent-api'
-    assert result.cost_usd == Decimal('.00178790')
+    assert result.cost_usd == Decimal(total)
+    assert result.token_cost.applied_rate == applied
+
+
+@pytest.mark.parametrize('tier,inputs,total', [
+    ('priority', 272000, '.05447900'), ('priority', 272001, '.10890840'),
+    ('flex', 272000, '.01361975'), ('flex', 272001, '.02722710'),
+])
+def test_perplexity_luna_tiers_compose_with_long_context_without_scaling_search(tier, inputs, total):
+    result = price_call_from_record(record(
+        model='openai/gpt-6-luna', ts='2026-12-21T12:00:00Z',
+        input_tokens=inputs, cache_read_tokens=200, cache_write_tokens=300,
+        service_tier=tier, requested_service_tier='flex' if tier == 'priority' else 'priority',
+    ))
+    assert result.status == 'priced'
+    assert result.token_cost.cost_usd == Decimal(total)
+    assert result.retrieval_cost_usd == Decimal('.0075')
+    assert result.cost_usd == Decimal(total) + Decimal('.0075')
+
+
+@pytest.mark.parametrize('extra', [
+    {'ts': '2026-12-20T12:00:00Z'}, {'retrieval_api': 'sonar'},
+    {'service_tier': 'deferred'}, {'service_tier': 'future-tier'},
+    {'output_tokens': None},
+])
+def test_perplexity_tiers_do_not_hide_unknown_prices_or_usage(extra):
+    result = price_call_from_record(record(
+        **{'model': 'openai/gpt-6-luna', 'ts': '2026-12-21T12:00:00Z',
+           'service_tier': 'priority', **extra}))
+    assert result.status != 'priced' and result.cost_usd is None
 
 
 def test_agent_metadata_does_not_reprice_legacy_sonar():
@@ -75,8 +110,9 @@ def test_old_google_grounding_has_prompt_units_not_query_prices():
     assert result.retrieval_cost_usd is None
 
 
-def test_record_keeps_unsupported_processing_tiers_explicitly_partial():
-    result = price_call_from_record(record(service_tier='priority'))
+@pytest.mark.parametrize('tier', ['priority', 'flex'])
+def test_record_keeps_unsupported_processing_tiers_explicitly_partial(tier):
+    result = price_call_from_record(record(service_tier=tier))
     assert result.cost_usd is None and result.status == 'partial'
     assert 'service_tier' in result.missing_dimensions
 
@@ -265,13 +301,14 @@ def test_deferred_does_not_guess_unsupported_channel_model_batch_or_history(extr
     {'effective_from': '2026-12-05', 'input_per_mtok': -1, 'output_per_mtok': 2},
     {'effective_from': '2026-12-05', 'input_per_mtok': 1, 'output_per_mtok': float('nan')},
     {'effective_from': '2026-12-05', 'input_per_mtok': 1}])
-def test_invalid_deferred_policy_is_rejected(policy):
+@pytest.mark.parametrize('tier', ['deferred', 'priority', 'flex'])
+def test_invalid_tier_policy_is_rejected(policy, tier):
     from metergraph_core import CatalogError, load_catalog
     from metergraph_core.loader import parse_catalog
     document = load_catalog().document
     row = next(p for m in document['models'] if m['canonical_id'] == 'google/gemini-4-argon'
                for p in m['prices'] if p['channel'] == 'google-vertex-ai')
-    row.setdefault('rules', {})['deferred'] = policy
+    row.setdefault('rules', {})[tier] = policy
     with pytest.raises(CatalogError):
         parse_catalog(document)
 
