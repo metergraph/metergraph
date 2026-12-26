@@ -8,6 +8,7 @@ import metergraph_core
 from metergraph_core import (
     ModelRoute,
     catalog_gateway_routes,
+    is_batch_model,
     load_catalog,
     load_catalog_document,
     load_model_registry,
@@ -421,3 +422,34 @@ def test_the_bundled_registry_and_catalog_yield_priced_gateway_ids():
 
 def test_the_function_is_exported():
     assert "catalog_gateway_routes" in metergraph_core.__all__
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("example/text-batch", True),
+    (" Text-BATCH ", True),
+    ("example/batch-encoder", False),
+    ("example/text-batch-preview", False),
+    ("example/text", False),
+])
+def test_batch_variant_id(name, expected):
+    assert is_batch_model(name) is expected
+
+
+def test_batch_filter_checks_canonical_and_alias_ids_without_changing_prices():
+    registry = parse_model_registry(registry_document())
+    document = catalog_document()
+    document["models"].extend([
+        _model("example/offline-batch", [_alias("example/offline")], [_price()]),
+        _model("example/text", [_alias("example/text"), _alias("example/text-batch")], [_price()]),
+    ])
+    catalog = load_catalog_document(document)
+    all_routes = catalog_gateway_routes(registry, catalog, at=AT)
+    assert all_routes == catalog_gateway_routes(registry, catalog, at=AT, include_batch=True)
+    excluded = {"example/offline", "example/text-batch"}
+    assert excluded | {"example/text"} <= {r.model_id for r in all_routes}
+    assert catalog_gateway_routes(registry, catalog, at=AT, include_batch=False) == tuple(
+        route for route in all_routes if route.model_id not in excluded
+    )
+    for model_id in excluded:
+        assert catalog.snapshot.resolve_price(model=model_id, channel=GATEWAY, at=AT) is not None
+    assert "is_batch_model" in metergraph_core.__all__
