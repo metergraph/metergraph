@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-23.1"
+version: "2026-12-24.1"
 currency: USD
-pricing_verified_at: "2026-12-21"
+pricing_verified_at: "2026-12-24"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -1982,6 +1982,10 @@ models:
       - {provider: anthropic, alias: anthropic/claude-opus-5-6, channel: anthropic-api}
       - {provider: litellm, alias: claude-opus-5-6, channel: anthropic-api}
       - {provider: unknown, alias: claude-opus-5-6, channel: anthropic-api}
+      - provider: anthropic
+        alias: anthropic/claude-opus-5.6
+        channel: vercel-ai-gateway
+        rules: {input_includes_cache_read: true, input_includes_cache_write: true}
     prices:
       - channel: anthropic-api
         region: global
@@ -1997,6 +2001,14 @@ models:
         batch_cache_write_5m_per_mtok: 2.50
         batch_cache_write_1h_per_mtok: 4.00
         source_url: https://platform.claude.com/docs/en/about-claude/pricing
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-21"
+        input_per_mtok: 4.00
+        output_per_mtok: 20.00
+        cache_read_per_mtok: 0.20
+        cache_write_5m_per_mtok: 5.00
+        source_url: https://vercel.com/ai-gateway/models/claude-opus-5.6
 
   - canonical_id: anthropic/claude-opus-5
     publisher: anthropic
@@ -2306,6 +2318,10 @@ models:
       - {provider: anthropic, alias: anthropic/claude-sonnet-5-6, channel: anthropic-api}
       - {provider: litellm, alias: claude-sonnet-5-6, channel: anthropic-api}
       - {provider: unknown, alias: claude-sonnet-5-6, channel: anthropic-api}
+      - provider: anthropic
+        alias: anthropic/claude-sonnet-5.6
+        channel: vercel-ai-gateway
+        rules: {input_includes_cache_read: true, input_includes_cache_write: true}
     prices:
       - channel: anthropic-api
         region: global
@@ -2321,6 +2337,14 @@ models:
         batch_cache_write_5m_per_mtok: 1.25
         batch_cache_write_1h_per_mtok: 2.00
         source_url: https://platform.claude.com/docs/en/about-claude/pricing
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-21"
+        input_per_mtok: 2.00
+        output_per_mtok: 10.00
+        cache_read_per_mtok: 0.10
+        cache_write_5m_per_mtok: 2.50
+        source_url: https://vercel.com/ai-gateway/models/claude-sonnet-5.6
 
   - canonical_id: anthropic/claude-haiku-5.5
     publisher: anthropic
