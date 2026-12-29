@@ -18,6 +18,7 @@ from .catalog import (
     MODEL_CLASSES,
     _coerce_datetime,
     _iso_text,
+    normalize_provider,
 )
 from .loader import LoadedCatalog
 
@@ -297,6 +298,49 @@ class ModelRegistry:
             default=None,
         )
         return None if first_price is None else ReleaseDate(first_price, "first_price")
+
+    def resolve_model_id(
+        self,
+        model_id: str,
+        *,
+        profile: str | None = None,
+        provider: str | None = None,
+        catalog: LoadedCatalog | None = None,
+    ) -> str:
+        """Resolve a canonical, route or provider-qualified model identity.
+
+        Profiles scope registered route/wire IDs, not canonical identities.
+        Catalog aliases need an explicit provider or an input namespace;
+        providers are never searched. This does not establish executability.
+        """
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise ModelRegistryError("model id must be a nonblank string")
+        if model_id in self.models:
+            return model_id
+        routes = [r for r in self.routes.values() if model_id in (r.id, r.model_id)]
+        matches = {
+            r.canonical_id for r in routes
+            if profile is None or profile in r.execution_profiles
+        }
+        if len(matches) == 1:
+            return next(iter(matches))
+        # A known wire ID outside this profile must not reappear via an alias.
+        if not routes and catalog is not None:
+            namespace, separator, native = model_id.partition("/")
+            contexts = dict.fromkeys(
+                normalize_provider(p) for p in (provider, namespace if separator else None)
+                if p
+            )
+            for context in contexts:
+                names = [model_id]
+                if separator and normalize_provider(namespace) == context:
+                    names.append(native)
+                for name in names:
+                    resolved = catalog.canonical_model_id(context, name)
+                    if resolved in self.models:
+                        return resolved
+        reason = "ambiguous" if matches else "unknown or outside execution profile"
+        raise ModelRegistryError(f"model id {model_id!r} is {reason}")
 
     def select_judge(
         self,

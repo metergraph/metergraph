@@ -1228,3 +1228,52 @@ def test_select_judge_excludes_the_publisher_of_a_route_less_graded_model():
     assert registry.select_judge(
         models_to_judge=[graded], available_models=judges, preferred_judges=judges
     ) == "anthropic/claude-sonnet-5"
+
+
+@pytest.mark.parametrize(("model_id", "options", "expected"), [
+    (SOL, {"profile": "bedrock"}, SOL),  # Identity does not require a route.
+    ("openai:gpt-5.6", {"profile": "default"}, SOL),
+    ("gpt-5.6", {"profile": "default"}, SOL),
+    ("us.anthropic.claude-sonnet-5", {"profile": "bedrock"}, "anthropic/claude-sonnet-5"),
+    ("anthropic/claude-opus-4-8", {}, "anthropic/claude-opus-4.8"),
+    ("anthropic/claude-sonnet-5-5", {}, "anthropic/claude-sonnet-5.5"),
+    ("anthropic/claude-opus-4-8", {"provider": "vercel"}, "anthropic/claude-opus-4.8"),
+    ("claude-opus-4-8", {"provider": "anthropic"}, "anthropic/claude-opus-4.8"),
+    ("openai/gpt-4o", {}, "openai/gpt-4o"),
+    ("gpt-4o-2024-08-06", {"provider": "openai"}, "openai/gpt-4o"),
+])
+def test_resolve_model_identity(model_id, options, expected):
+    assert load_model_registry().resolve_model_id(model_id, catalog=load_catalog(), **options) == expected
+
+
+@pytest.mark.parametrize(("model_id", "options"), [
+    ("us.anthropic.claude-sonnet-5", {"profile": "default", "provider": "bedrock"}),
+    ("gpt-4o-2024-08-06", {}),  # No provider scan for a bare alias.
+    ("anthropic/claude-opus-4-8", {"catalog": None}),
+    ("example/unregistered", {}),
+    ("", {}),
+    (None, {}),
+])
+def test_resolve_model_identity_rejects_missing_context_and_unknown_ids(model_id, options):
+    with pytest.raises(ModelRegistryError):
+        load_model_registry().resolve_model_id(model_id, **({"catalog": load_catalog()} | options))
+
+
+def test_resolve_model_identity_rejects_ambiguous_routes():
+    registry = judge_registry()
+    direct = registry.route("openai-direct:openai:gpt-5.6")
+    duplicate = replace(direct, key="another-route", canonical_id=GOOGLE)
+    registry = replace(registry, routes={**registry.routes, duplicate.key: duplicate})
+    with pytest.raises(ModelRegistryError, match="ambiguous"):
+        registry.resolve_model_id(direct.model_id)
+
+
+def test_resolve_model_identity_prefers_the_full_catalog_alias():
+    from types import SimpleNamespace
+
+    # A namespaced alias is not interchangeable with its stripped spelling.
+    catalog = SimpleNamespace(canonical_model_id=lambda provider, name: {
+        ("openai", "openai/legacy"): GOOGLE,
+        ("openai", "legacy"): SOL,
+    }.get((provider, name), name))
+    assert judge_registry().resolve_model_id("openai/legacy", catalog=catalog) == GOOGLE

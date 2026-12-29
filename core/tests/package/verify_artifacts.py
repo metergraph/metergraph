@@ -330,6 +330,9 @@ def _verify_isolated_install(wheel: Path) -> None:
         assert agent.retrieval_cost_usd == Decimal("0.0075"), agent
         assert agent.search_units == 3, agent
         registry = load_model_registry()
+        assert registry.resolve_model_id(
+            "gpt-4o-2024-08-06", provider="openai", catalog=loaded
+        ) == "openai/gpt-4o"
         assert registry.select_judge(
             models_to_judge=["openai/gpt-5.6-luna"],
             available_models=["openai/gpt-5.6-luna", "anthropic/claude-sonnet-5"],
