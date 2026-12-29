@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timezone
 from difflib import get_close_matches
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping
+from typing import Any, Collection, Iterable, Mapping, Sequence
 
 import yaml
 
@@ -297,6 +297,51 @@ class ModelRegistry:
             default=None,
         )
         return None if first_price is None else ReleaseDate(first_price, "first_price")
+
+    def select_judge(
+        self,
+        *,
+        models_to_judge: Sequence[str],
+        available_models: Collection[str],
+        preferred_judges: Sequence[str],
+    ) -> str | None:
+        """The first of ``preferred_judges`` that is in ``available_models``
+        and whose publisher publishes none of ``models_to_judge``, or None
+        when no preferred judge qualifies.
+
+        Every argument holds canonical model IDs from this registry; a route
+        ID, a provider model ID or an unknown ID raises
+        :class:`ModelRegistryError`. Publishers come from the registry's
+        model definitions, never from how a model is served, so a model
+        reached through a gateway or a cloud host still counts as its
+        publisher's. The order of ``preferred_judges`` is the only ranking."""
+        judged = self._canonical_ids(models_to_judge, "models_to_judge")
+        available = frozenset(self._canonical_ids(available_models, "available_models"))
+        preferred = self._canonical_ids(preferred_judges, "preferred_judges")
+        graded_publishers = {self.models[model_id].publisher for model_id in judged}
+        return next(
+            (
+                model_id
+                for model_id in preferred
+                if model_id in available
+                and self.models[model_id].publisher not in graded_publishers
+            ),
+            None,
+        )
+
+    def _canonical_ids(self, values: Iterable[str], name: str) -> tuple[str, ...]:
+        # A bare string is iterable but is never a list of model IDs.
+        if isinstance(values, (str, bytes)):
+            raise ModelRegistryError(f"{name} must be a collection of canonical model IDs")
+        ids = tuple(values)
+        unknown = [
+            value for value in ids if not isinstance(value, str) or value not in self.models
+        ]
+        if unknown:
+            raise ModelRegistryError(
+                f"{name}: unknown canonical model IDs {unknown!r}"
+            )
+        return ids
 
     def route(self, route_key: str) -> ModelRoute:
         return self.routes[route_key]

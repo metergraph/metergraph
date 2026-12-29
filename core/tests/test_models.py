@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import MappingProxyType
@@ -1127,3 +1128,90 @@ def test_open_weight_identities_do_not_imply_hosted_api_routes():
         assert model.display_name
         assert model.routes == ()
     assert registry.models["alibaba/qwen3.8-27b"] != registry.models["alibaba/qwen3.8-flash"]
+
+
+# document()'s model, served by the Vercel gateway and by OpenAI directly.
+SOL = "openai/gpt-5.6-sol"
+SIBLING = "openai/judge-test-sibling"
+GOOGLE = "google/judge-test-model"
+MOONSHOT = "moonshotai/judge-test-model"
+# Published by the gateway's host, so host and publisher can be told apart.
+VERCEL = "vercel/judge-test-model"
+JUDGES = (SOL, SIBLING, GOOGLE, MOONSHOT, VERCEL)
+PUBLISHERS = {SIBLING: "openai", GOOGLE: "google", MOONSHOT: "moonshotai", VERCEL: "vercel"}
+ARGUMENTS = ("models_to_judge", "available_models", "preferred_judges")
+
+
+def judge_registry():
+    value = document()
+    value["models"] += [
+        {"canonical_id": model_id, "display_name": model_id, "publisher": publisher}
+        for model_id, publisher in PUBLISHERS.items()
+    ]
+    return parse_model_registry(value)
+
+
+@pytest.mark.parametrize(
+    ("graded", "available", "preferred", "expected"),
+    [
+        # Every graded model's publisher is excluded.
+        ([SOL, GOOGLE], JUDGES, JUDGES, MOONSHOT),
+        ([SOL, GOOGLE, MOONSHOT], JUDGES, JUDGES, VERCEL),
+        # A different model from a graded publisher is excluded.
+        ([SOL], JUDGES, [SIBLING, GOOGLE], GOOGLE),
+        # Preference order is the only ranking; unavailable ones are skipped.
+        ([SOL], JUDGES, [MOONSHOT, GOOGLE], MOONSHOT),
+        ([SOL], {SOL, GOOGLE}, [MOONSHOT, GOOGLE], GOOGLE),
+        # Hosting is not publishing, in either direction.
+        ([SOL], JUDGES, [VERCEL], VERCEL),
+        ([VERCEL], JUDGES, [SOL], SOL),
+        # No eligible, available preference.
+        ([SOL, GOOGLE], JUDGES, [SIBLING, GOOGLE], None),
+        ([SOL], [SOL, SIBLING], [SIBLING, GOOGLE], None),
+        ([SOL], JUDGES, [], None),
+    ],
+)
+def test_select_judge(graded, available, preferred, expected):
+    selected = judge_registry().select_judge(
+        models_to_judge=graded, available_models=available, preferred_judges=preferred
+    )
+    assert selected == expected
+
+
+def test_select_judge_reads_the_definition_publisher():
+    # A registry built directly, not parsed, may record a publisher that is
+    # not its canonical ID's prefix; the definition's publisher decides.
+    registry = judge_registry()
+    relabeled = replace(registry.models[GOOGLE], publisher="openai")
+    registry = replace(registry, models=MappingProxyType({**registry.models, GOOGLE: relabeled}))
+    assert registry.select_judge(
+        models_to_judge=[SOL], available_models=JUDGES, preferred_judges=[GOOGLE, MOONSHOT]
+    ) == MOONSHOT
+
+
+@pytest.mark.parametrize("argument", ARGUMENTS)
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ([SOL, "example/unknown-model"], "unknown canonical"),
+        # Route keys, route IDs and provider wire IDs are not canonical IDs.
+        ([SOL, "gateway:openai/gpt-5.6-sol"], "unknown canonical"),
+        ([SOL, "openai:gpt-5.6"], "unknown canonical"),
+        ([SOL, "gpt-5.6"], "unknown canonical"),
+        ([SOL, None], "unknown canonical"),
+        (GOOGLE, "must be a collection"),
+    ],
+)
+def test_select_judge_rejects_non_canonical_arguments(argument, value, message):
+    arguments = {name: [SOL] for name in ARGUMENTS} | {argument: value}
+    with pytest.raises(ModelRegistryError, match=f"{argument}:? {message}"):
+        judge_registry().select_judge(**arguments)
+
+
+def test_select_judge_works_on_the_bundled_registry():
+    registry = load_model_registry()
+    graded = "anthropic/claude-opus-5"
+    judge = next(m for m, d in registry.models.items() if d.publisher != "anthropic")
+    assert registry.select_judge(
+        models_to_judge=[graded], available_models=[judge, graded], preferred_judges=[graded, judge]
+    ) == judge

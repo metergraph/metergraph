@@ -36,7 +36,7 @@ CORE_DIR = Path(__file__).resolve().parents[2]  # core/
 DIST_DIR = CORE_DIR / "dist"
 
 EXPECTED_NAME = "metergraph-core"
-EXPECTED_VERSION = "0.9.30"
+EXPECTED_VERSION = "0.9.31"
 EXPECTED_REQUIRES_PYTHON = ">=3.10"
 EXPECTED_SUMMARY = (
     "Open, effective-dated LLM pricing catalog and deterministic cost calculator "
@@ -331,6 +331,11 @@ def _verify_isolated_install(wheel: Path) -> None:
         assert agent.search_units == 3, agent
         registry = load_model_registry()
         assert registry.version == "2026-12-19", registry.version
+        assert registry.select_judge(
+            models_to_judge=["openai/gpt-5.6-luna"],
+            available_models=["openai/gpt-5.6-luna", "anthropic/claude-sonnet-5"],
+            preferred_judges=["openai/gpt-5.6-luna", "anthropic/claude-sonnet-5"],
+        ) == "anthropic/claude-sonnet-5"
         gateway_policy = registry.effective_training_policy(
             "default:openai/gpt-5.6-sol"
         )
