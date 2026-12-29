@@ -28,12 +28,13 @@ def test_prices_yaml_parses():
     assert VERSION
     assert DOC["models"]
     assert LOADED.currency == "USD"
-    assert LOADED.pricing_verified_at.isoformat() == "2026-12-24"
+    assert LOADED.pricing_verified_at.isoformat() == "2026-12-29"
 
 
 @pytest.mark.parametrize("provider,model,day,expected", [
     ("meta", "muse-ember-1.1", "2026-12-15", "0.00000000"),
     ("meta", "muse-ember-1.1", "2026-12-16T09:00:00", "0.42000000"),
+    ("vercel", "meta/muse-ember-1.1", "2026-12-29", "0.42000000"),
     ("particle", "particle-1", "2026-12-10", "1.25000000"),
     ("particle", "particle-1", "2026-12-11", "0.57000000"),
     ("vercel", "google/gemini-4-carbon", "2026-12-10", "12.00000000"),
