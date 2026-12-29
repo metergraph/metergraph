@@ -6,7 +6,7 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-29.1"
+version: "2026-12-29.2"
 currency: USD
 pricing_verified_at: "2026-12-29"
 models:
@@ -4877,6 +4877,25 @@ models:
         cache_write_5m_per_mtok: 4.00
         rules: {input_includes_cache_read: true, input_includes_cache_write: true}
         source_url: https://platform.kimi.ai/
+
+  - canonical_id: moonshotai/kimi-k3.2-flash
+    publisher: moonshotai
+    aliases:
+      - {provider: moonshotai, alias: kimi-k3.2-flash, channel: moonshot-api}
+      - {provider: unknown, alias: kimi-k3.2-flash, channel: moonshot-api}
+      - {provider: litellm, alias: kimi-k3.2-flash, channel: moonshot-api}
+    prices:
+      # First verified API rate, not its launch date.
+      - channel: moonshot-api
+        region: global
+        effective_from: "2026-12-29"
+        input_per_mtok: 0.30
+        output_per_mtok: 1.20
+        cache_read_per_mtok: 0.006
+        cache_write_5m_per_mtok: 0.30
+        cache_write_1h_per_mtok: 0.60
+        rules: {input_includes_cache_read: true, input_includes_cache_write: true}
+        source_url: https://www.kimi.com/blog/kimi-k3-2-flash
 
   - canonical_id: moonshotai/kimi-k3
     publisher: moonshotai
