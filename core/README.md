@@ -59,29 +59,6 @@ fees are priced separately from the token tier.
 | Request handlers that need ready-to-use pricing data | `Catalogs`, with one instance shared across handlers |
 | Model identities, executable routes, or candidate lists | `load_model_registry()` |
 
-To pick a judge from a publisher other than any graded model's, pass
-canonical model IDs to `select_judge()`:
-
-```python
-from metergraph_core import load_model_registry
-
-registry = load_model_registry()
-judge = registry.select_judge(
-    models_to_judge=["openai/gpt-5.4-mini", "anthropic/claude-opus-5"],
-    available_models={"anthropic/claude-sonnet-5", "google/gemini-3.5-flash"},
-    preferred_judges=["anthropic/claude-sonnet-5", "google/gemini-3.5-flash"],
-)
-print(judge)  # google/gemini-3.5-flash
-```
-
-It returns the first preferred judge that is available and whose registry
-publisher differs from every graded model's publisher, or `None`. The serving
-provider or gateway does not count, and unknown or non-canonical IDs raise
-`ModelRegistryError`. A graded model needs a registry identity but no route,
-so a model Core does not offer can still be graded. The order of
-`preferred_judges` is the only ranking;
-Core does not rank models or check credentials.
-
 For price lookup, token-only response pricing, missing-data rules, gateway
 billing evidence, and model metadata, see the
 [pricing and model reference](https://github.com/metergraph/metergraph/blob/main/core/docs/usage.md).
