@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import MappingProxyType
@@ -233,7 +234,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-12-19"
+    assert registry.version == "2026-12-28"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -1127,3 +1128,152 @@ def test_open_weight_identities_do_not_imply_hosted_api_routes():
         assert model.display_name
         assert model.routes == ()
     assert registry.models["alibaba/qwen3.8-27b"] != registry.models["alibaba/qwen3.8-flash"]
+
+
+# document()'s model, served by the Vercel gateway and by OpenAI directly.
+SOL = "openai/gpt-5.6-sol"
+SIBLING = "openai/judge-test-sibling"
+GOOGLE = "google/judge-test-model"
+MOONSHOT = "moonshotai/judge-test-model"
+# Published by the gateway's host, so host and publisher can be told apart.
+VERCEL = "vercel/judge-test-model"
+JUDGES = (SOL, SIBLING, GOOGLE, MOONSHOT, VERCEL)
+PUBLISHERS = {SIBLING: "openai", GOOGLE: "google", MOONSHOT: "moonshotai", VERCEL: "vercel"}
+ARGUMENTS = ("models_to_judge", "available_models", "preferred_judges")
+
+
+def judge_registry():
+    value = document()
+    value["models"] += [
+        {"canonical_id": model_id, "display_name": model_id, "publisher": publisher}
+        for model_id, publisher in PUBLISHERS.items()
+    ]
+    return parse_model_registry(value)
+
+
+@pytest.mark.parametrize(
+    ("graded", "available", "preferred", "expected"),
+    [
+        # Every graded model's publisher is excluded.
+        ([SOL, GOOGLE], JUDGES, JUDGES, MOONSHOT),
+        ([SOL, GOOGLE, MOONSHOT], JUDGES, JUDGES, VERCEL),
+        # A different model from a graded publisher is excluded.
+        ([SOL], JUDGES, [SIBLING, GOOGLE], GOOGLE),
+        # Preference order is the only ranking; unavailable ones are skipped.
+        ([SOL], JUDGES, [MOONSHOT, GOOGLE], MOONSHOT),
+        ([SOL], {SOL, GOOGLE}, [MOONSHOT, GOOGLE], GOOGLE),
+        # Hosting is not publishing, in either direction.
+        ([SOL], JUDGES, [VERCEL], VERCEL),
+        ([VERCEL], JUDGES, [SOL], SOL),
+        # No eligible, available preference.
+        ([SOL, GOOGLE], JUDGES, [SIBLING, GOOGLE], None),
+        ([SOL], [SOL, SIBLING], [SIBLING, GOOGLE], None),
+        ([SOL], JUDGES, [], None),
+    ],
+)
+def test_select_judge(graded, available, preferred, expected):
+    selected = judge_registry().select_judge(
+        models_to_judge=graded, available_models=available, preferred_judges=preferred
+    )
+    assert selected == expected
+
+
+def test_select_judge_reads_the_definition_publisher():
+    # A registry built directly, not parsed, may record a publisher that is
+    # not its canonical ID's prefix; the definition's publisher decides.
+    registry = judge_registry()
+    relabeled = replace(registry.models[GOOGLE], publisher="openai")
+    registry = replace(registry, models=MappingProxyType({**registry.models, GOOGLE: relabeled}))
+    assert registry.select_judge(
+        models_to_judge=[SOL], available_models=JUDGES, preferred_judges=[GOOGLE, MOONSHOT]
+    ) == MOONSHOT
+
+
+@pytest.mark.parametrize("argument", ARGUMENTS)
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ([SOL, "example/unknown-model"], "unknown canonical"),
+        # Route keys, route IDs and provider wire IDs are not canonical IDs.
+        ([SOL, "gateway:openai/gpt-5.6-sol"], "unknown canonical"),
+        ([SOL, "openai:gpt-5.6"], "unknown canonical"),
+        ([SOL, "gpt-5.6"], "unknown canonical"),
+        ([SOL, None], "unknown canonical"),
+        (GOOGLE, "must be a collection"),
+    ],
+)
+def test_select_judge_rejects_non_canonical_arguments(argument, value, message):
+    arguments = {name: [SOL] for name in ARGUMENTS} | {argument: value}
+    with pytest.raises(ModelRegistryError, match=f"{argument}:? {message}"):
+        judge_registry().select_judge(**arguments)
+
+
+def test_select_judge_works_on_the_bundled_registry():
+    registry = load_model_registry()
+    graded = "anthropic/claude-opus-5"
+    judge = next(m for m, d in registry.models.items() if d.publisher != "anthropic")
+    assert registry.select_judge(
+        models_to_judge=[graded], available_models=[judge, graded], preferred_judges=[graded, judge]
+    ) == judge
+
+
+def test_select_judge_excludes_the_publisher_of_a_route_less_graded_model():
+    # A recorded run of an older model names it by canonical ID; the registry
+    # knows its publisher without offering a route to it.
+    registry = load_model_registry()
+    graded = "openai/gpt-4o"
+    assert registry.models[graded].publisher == "openai"
+    assert registry.models[graded].routes == ()
+    judges = ["openai/gpt-5.6-luna", "anthropic/claude-sonnet-5"]
+    assert registry.select_judge(
+        models_to_judge=[graded], available_models=judges, preferred_judges=judges
+    ) == "anthropic/claude-sonnet-5"
+
+
+@pytest.mark.parametrize(("model_id", "options", "expected"), [
+    (SOL, {"profile": "bedrock"}, SOL),  # Identity does not require a route.
+    ("openai:gpt-5.6", {"profile": "default"}, SOL),
+    ("gpt-5.6", {"profile": "default"}, SOL),
+    ("us.anthropic.claude-sonnet-5", {"profile": "bedrock"}, "anthropic/claude-sonnet-5"),
+    ("anthropic/claude-opus-4-8", {}, "anthropic/claude-opus-4.8"),
+    ("anthropic/claude-sonnet-5-5", {}, "anthropic/claude-sonnet-5.5"),
+    ("anthropic/claude-opus-4-8", {"provider": "vercel"}, "anthropic/claude-opus-4.8"),
+    ("claude-opus-4-8", {"provider": "anthropic"}, "anthropic/claude-opus-4.8"),
+    ("openai/gpt-4o", {}, "openai/gpt-4o"),
+    ("gpt-4o-2024-08-06", {"provider": "openai"}, "openai/gpt-4o"),
+])
+def test_resolve_model_identity(model_id, options, expected):
+    assert load_model_registry().resolve_model_id(model_id, catalog=load_catalog(), **options) == expected
+
+
+@pytest.mark.parametrize(("model_id", "options"), [
+    ("us.anthropic.claude-sonnet-5", {"profile": "default", "provider": "bedrock"}),
+    ("gpt-4o-2024-08-06", {}),  # No provider scan for a bare alias.
+    ("anthropic/claude-opus-4-8", {"catalog": None}),
+    ("example/unregistered", {}),
+    ("", {}),
+    (None, {}),
+])
+def test_resolve_model_identity_rejects_missing_context_and_unknown_ids(model_id, options):
+    with pytest.raises(ModelRegistryError):
+        load_model_registry().resolve_model_id(model_id, **({"catalog": load_catalog()} | options))
+
+
+def test_resolve_model_identity_rejects_ambiguous_routes():
+    registry = judge_registry()
+    direct = registry.route("openai-direct:openai:gpt-5.6")
+    duplicate = replace(direct, key="another-route", canonical_id=GOOGLE)
+    registry = replace(registry, routes={**registry.routes, duplicate.key: duplicate})
+    with pytest.raises(ModelRegistryError, match="ambiguous"):
+        registry.resolve_model_id(direct.model_id)
+
+
+def test_resolve_model_identity_prefers_the_full_catalog_alias():
+    from types import SimpleNamespace
+
+    # A namespaced alias is not interchangeable with its stripped spelling.
+    catalog = SimpleNamespace(canonical_model_id=lambda provider, name: {
+        ("openai", "openai/legacy"): GOOGLE,
+        ("openai", "legacy"): SOL,
+    }.get((provider, name), name))
+    assert judge_registry().resolve_model_id("openai/legacy", catalog=catalog) == GOOGLE

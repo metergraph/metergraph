@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timezone
 from difflib import get_close_matches
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping
+from typing import Any, Collection, Iterable, Mapping, Sequence
 
 import yaml
 
@@ -18,6 +18,7 @@ from .catalog import (
     MODEL_CLASSES,
     _coerce_datetime,
     _iso_text,
+    normalize_provider,
 )
 from .loader import LoadedCatalog
 
@@ -297,6 +298,94 @@ class ModelRegistry:
             default=None,
         )
         return None if first_price is None else ReleaseDate(first_price, "first_price")
+
+    def resolve_model_id(
+        self,
+        model_id: str,
+        *,
+        profile: str | None = None,
+        provider: str | None = None,
+        catalog: LoadedCatalog | None = None,
+    ) -> str:
+        """Resolve a canonical, route or provider-qualified model identity.
+
+        Profiles scope registered route/wire IDs, not canonical identities.
+        Catalog aliases need an explicit provider or an input namespace;
+        providers are never searched. This does not establish executability.
+        """
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise ModelRegistryError("model id must be a nonblank string")
+        if model_id in self.models:
+            return model_id
+        routes = [r for r in self.routes.values() if model_id in (r.id, r.model_id)]
+        matches = {
+            r.canonical_id for r in routes
+            if profile is None or profile in r.execution_profiles
+        }
+        if len(matches) == 1:
+            return next(iter(matches))
+        # A known wire ID outside this profile must not reappear via an alias.
+        if not routes and catalog is not None:
+            namespace, separator, native = model_id.partition("/")
+            contexts = dict.fromkeys(
+                normalize_provider(p) for p in (provider, namespace if separator else None)
+                if p
+            )
+            for context in contexts:
+                names = [model_id]
+                if separator and normalize_provider(namespace) == context:
+                    names.append(native)
+                for name in names:
+                    resolved = catalog.canonical_model_id(context, name)
+                    if resolved in self.models:
+                        return resolved
+        reason = "ambiguous" if matches else "unknown or outside execution profile"
+        raise ModelRegistryError(f"model id {model_id!r} is {reason}")
+
+    def select_judge(
+        self,
+        *,
+        models_to_judge: Sequence[str],
+        available_models: Collection[str],
+        preferred_judges: Sequence[str],
+    ) -> str | None:
+        """The first of ``preferred_judges`` that is in ``available_models``
+        and whose publisher publishes none of ``models_to_judge``, or None
+        when no preferred judge qualifies.
+
+        Every argument holds canonical model IDs from this registry; a route
+        ID, a provider model ID or an unknown ID raises
+        :class:`ModelRegistryError`. Publishers come from the registry's
+        model definitions, never from how a model is served, so a model
+        reached through a gateway or a cloud host still counts as its
+        publisher's. The order of ``preferred_judges`` is the only ranking."""
+        judged = self._canonical_ids(models_to_judge, "models_to_judge")
+        available = frozenset(self._canonical_ids(available_models, "available_models"))
+        preferred = self._canonical_ids(preferred_judges, "preferred_judges")
+        graded_publishers = {self.models[model_id].publisher for model_id in judged}
+        return next(
+            (
+                model_id
+                for model_id in preferred
+                if model_id in available
+                and self.models[model_id].publisher not in graded_publishers
+            ),
+            None,
+        )
+
+    def _canonical_ids(self, values: Iterable[str], name: str) -> tuple[str, ...]:
+        # A bare string is iterable but is never a list of model IDs.
+        if isinstance(values, (str, bytes)):
+            raise ModelRegistryError(f"{name} must be a collection of canonical model IDs")
+        ids = tuple(values)
+        unknown = [
+            value for value in ids if not isinstance(value, str) or value not in self.models
+        ]
+        if unknown:
+            raise ModelRegistryError(
+                f"{name}: unknown canonical model IDs {unknown!r}"
+            )
+        return ids
 
     def route(self, route_key: str) -> ModelRoute:
         return self.routes[route_key]
