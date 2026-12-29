@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-24.1"
+version: "2026-12-29.1"
 currency: USD
-pricing_verified_at: "2026-12-24"
+pricing_verified_at: "2026-12-29"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -15167,6 +15167,8 @@ models:
       - {provider: meta, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
       - {provider: litellm, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
       - {provider: unknown, alias: muse-ember-1.1, channel: meta-api, rules: {input_includes_cache_read: true}}
+      - {provider: vercel, alias: meta/muse-ember-1.1, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
+      - {provider: meta, alias: meta/muse-ember-1.1, channel: vercel-ai-gateway, rules: {input_includes_cache_read: true}}
     prices:
       # Free on Model API through 11:59pm Pacific Time, December 15, 2026.
       - channel: meta-api
@@ -15184,6 +15186,14 @@ models:
         output_per_mtok: 0.35
         cache_read_per_mtok: 0.002
         source_url: https://dev.meta.ai/docs/pricing-rate-limits
+
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2026-12-29"
+        input_per_mtok: 0.07
+        output_per_mtok: 0.35
+        cache_read_per_mtok: 0.002
+        source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: thinkingmachines/inkling-2-small
     publisher: thinkingmachines
