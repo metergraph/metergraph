@@ -234,7 +234,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-12-19"
+    assert registry.version == "2026-12-28"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -1215,3 +1215,16 @@ def test_select_judge_works_on_the_bundled_registry():
     assert registry.select_judge(
         models_to_judge=[graded], available_models=[judge, graded], preferred_judges=[graded, judge]
     ) == judge
+
+
+def test_select_judge_excludes_the_publisher_of_a_route_less_graded_model():
+    # A recorded run of an older model names it by canonical ID; the registry
+    # knows its publisher without offering a route to it.
+    registry = load_model_registry()
+    graded = "openai/gpt-4o"
+    assert registry.models[graded].publisher == "openai"
+    assert registry.models[graded].routes == ()
+    judges = ["openai/gpt-5.6-luna", "anthropic/claude-sonnet-5"]
+    assert registry.select_judge(
+        models_to_judge=[graded], available_models=judges, preferred_judges=judges
+    ) == "anthropic/claude-sonnet-5"

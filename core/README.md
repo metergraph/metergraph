@@ -77,7 +77,9 @@ print(judge)  # google/gemini-3.5-flash
 It returns the first preferred judge that is available and whose registry
 publisher differs from every graded model's publisher, or `None`. The serving
 provider or gateway does not count, and unknown or non-canonical IDs raise
-`ModelRegistryError`. The order of `preferred_judges` is the only ranking;
+`ModelRegistryError`. A graded model needs a registry identity but no route,
+so a model Core does not offer can still be graded. The order of
+`preferred_judges` is the only ranking;
 Core does not rank models or check credentials.
 
 For price lookup, token-only response pricing, missing-data rules, gateway

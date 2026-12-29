@@ -1,4 +1,4 @@
-version: '2026-12-19'
+version: '2026-12-28'
 # Training use of customer inputs and outputs under each serving provider's
 # default terms. A pair left out resolves to unknown. A gateway or cloud host
 # follows its own terms, never the model publisher's. No policy verifies an
@@ -770,6 +770,12 @@ models:
     pricing_channel: fireworks-api
     execution_profiles:
     - default
+# Identity only, so recorded runs of this model resolve to its publisher.
+# No route: listing it here does not make it available.
+- canonical_id: openai/gpt-4o
+  display_name: GPT-4o
+  publisher: openai
+  routes: []
 - canonical_id: openai/gpt-4.1
   display_name: GPT-4.1
   publisher: openai
