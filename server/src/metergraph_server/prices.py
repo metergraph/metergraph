@@ -2,28 +2,15 @@
 
 The catalog data and parsing/pricing implementation live in ``metergraph_core``.
 This module resolves the server's ``MG_PRICES_PATH`` and ``MG_REGION``
-configuration and passes them to ``metergraph_core.load_catalog``. It retains
-the historical ``load()`` three-item tuple and the ``PricesError`` / ``parse``
-names for backwards compatibility. No catalog copy or pricing logic remains in
-the server package.
+configuration and passes them to ``metergraph_core.load_catalog``.
 """
 
 import os
 from pathlib import Path
-from typing import Any
 
-from metergraph_core import (
-    CatalogError,
-    LoadedCatalog,
-    load_catalog,
-    parse_catalog,
-)
+from metergraph_core import LoadedCatalog, load_catalog
 
-# Backwards-compatible aliases for existing server imports.
-PricesError = CatalogError
-parse = parse_catalog
-
-__all__ = ["PricesError", "load", "load_identity", "parse"]
+__all__ = ["load_identity"]
 
 
 def load_identity(
@@ -41,12 +28,3 @@ def load_identity(
         region if region is not None else (os.environ.get("MG_REGION") or "global")
     )
     return load_catalog(resolved_path, region=resolved_region)
-
-
-def load(
-    path: str | Path | None = None, *, region: str | None = None
-) -> tuple[str, dict[str, Any], Any]:
-    """Return ``(version, document, snapshot)`` for backwards compatibility."""
-
-    loaded = load_identity(path, region=region)
-    return loaded.version, loaded.document, loaded.snapshot

@@ -1,45 +1,25 @@
-"""The server prices OSS traffic through metergraph-core.
+"""Server configuration delegates catalog loading to metergraph-core."""
 
-The exhaustive pricing golden suite lives in core/tests. These tests only
-assert that the server's catalog/prices modules are thin compatibility
-re-exports of the shared core, with no second implementation or catalog copy.
-"""
+from metergraph_core import CatalogSnapshot, load_catalog
 
-import pytest
-
-from metergraph_core import CatalogSnapshot as CoreCatalogSnapshot, load_catalog
-
-from metergraph_server import prices
-from metergraph_server.catalog import Alias, CatalogSnapshot, CostResult, Price
-
-
-def test_server_catalog_is_core_compatibility_export():
-    assert CatalogSnapshot is CoreCatalogSnapshot
-
-
-def test_server_catalog_reexports_core_types():
-    from metergraph_core import Alias as CoreAlias
-    from metergraph_core import CostResult as CoreCostResult
-    from metergraph_core import Price as CorePrice
-
-    assert Alias is CoreAlias
-    assert CostResult is CoreCostResult
-    assert Price is CorePrice
+from metergraph_server.prices import load_identity
 
 
 def test_server_loader_uses_core_bundled_catalog():
-    version, document, snapshot = prices.load()
-    assert version == load_catalog().version
-    assert document["models"]
-    assert isinstance(snapshot, CoreCatalogSnapshot)
+    loaded = load_identity()
+    assert loaded.version == load_catalog().version
+    assert loaded.document["models"]
+    assert isinstance(loaded.snapshot, CatalogSnapshot)
+    assert loaded.content_hash == load_catalog().content_hash
 
 
-def test_server_prices_error_is_core_catalog_error():
-    from metergraph_core import CatalogError
+def test_server_loader_resolves_environment_and_explicit_overrides(monkeypatch):
+    from metergraph_server import prices
 
-    assert prices.PricesError is CatalogError
-
-
-def test_server_parse_alias_rejects_malformed_catalog():
-    with pytest.raises(prices.PricesError):
-        prices.parse({"models": []})
+    calls = []
+    monkeypatch.setattr(prices, "load_catalog", lambda path, *, region: calls.append((path, region)))
+    monkeypatch.setenv("MG_PRICES_PATH", "environment.json")
+    monkeypatch.setenv("MG_REGION", "eu")
+    prices.load_identity()
+    prices.load_identity("explicit.json", region="global")
+    assert calls == [("environment.json", "eu"), ("explicit.json", "global")]

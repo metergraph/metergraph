@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from metergraph_server.prices import load
+from metergraph_server.prices import load_identity
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "seed_demo.py"
@@ -24,7 +24,7 @@ def test_every_demo_profile_has_an_effective_catalog_price(monkeypatch):
     assert spec and spec.loader
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
-    _, _, catalog = load()
+    catalog = load_identity().snapshot
 
     unpriced = []
     for _, _, _, provider, model, *_ in module.PROFILES:

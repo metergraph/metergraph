@@ -11,11 +11,12 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from metergraph_core import classify_recorded_call, normalize_gateway_evidence, resolve_billing
+from metergraph_core import (
+    CatalogSnapshot, classify_recorded_call, normalize_gateway_evidence, resolve_billing,
+)
 
 from . import db
 from .auth import authenticated_app_token, require_ingest_token
-from .catalog import CatalogSnapshot
 from .sessions import issue_session_token
 
 router = APIRouter()
