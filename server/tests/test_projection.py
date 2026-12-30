@@ -6,7 +6,7 @@ import pytest
 from metergraph_server import prices
 from metergraph_server.ingest import COLUMNS, project_row
 
-_, _, SNAPSHOT = prices.load()
+SNAPSHOT = prices.load_identity().snapshot
 
 SENTINEL = "TOP-SECRET-PROMPT-CONTENT"
 

@@ -145,15 +145,12 @@ def _verify_isolated_install(core_wheel: Path, server_wheel: Path) -> None:
         source = getattr(metergraph_server, "__file__", "")
         assert "site-packages" in source, source
 
-        version, document, snapshot = prices.load()
-        assert version == {CATALOG_VERSION!r}, version
-        assert document["models"], "catalog document has no models"
-
         loaded = prices.load_identity()
         assert loaded.version == {CATALOG_VERSION!r}, loaded.version
+        assert loaded.document["models"], "catalog document has no models"
         assert len(loaded.content_hash) == 64, loaded.content_hash
 
-        result = snapshot.cost(
+        result = loaded.snapshot.cost(
             provider="openai",
             model="gpt-5.4-mini",
             at=datetime(2026, 8, 17, tzinfo=timezone.utc),
