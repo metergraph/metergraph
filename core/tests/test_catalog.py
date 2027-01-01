@@ -1791,6 +1791,22 @@ def test_gemini36_flash_gateway_promo_reverts_on_2027_boundary():
     assert standard.price.cache_read_per_mtok == Decimal("0.15")
 
 
+def test_gemini36_flash_gateway_batch_rate_on_2027_boundary():
+    before = _gateway("google/gemini-3.6-flash-batch", "2026-12-31")
+    after = _gateway("google/gemini-3.6-flash-batch", "2027-01-01")
+    assert before is not None and after is not None
+    assert (
+        before.price.input_per_mtok,
+        before.price.output_per_mtok,
+        before.price.cache_read_per_mtok,
+    ) == (Decimal("0.375"), Decimal("1.875"), Decimal("0.0375"))
+    assert (
+        after.price.input_per_mtok,
+        after.price.output_per_mtok,
+        after.price.cache_read_per_mtok,
+    ) == (Decimal("0.75"), Decimal("3.75"), Decimal("0.075"))
+
+
 # The gateway resells every provider, so an alias on it says nothing about who
 # actually billed the call. Only a non-gateway channel identifies a provider's
 # own direct billing relationship.

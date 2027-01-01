@@ -8991,9 +8991,17 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-10-20"
+        effective_to: "2027-01-01"
         input_per_mtok: 0.375
         output_per_mtok: 1.875
         cache_read_per_mtok: 0.0375
+        source_url: https://ai-gateway.vercel.sh/v1/models
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-01"
+        input_per_mtok: 0.75
+        output_per_mtok: 3.75
+        cache_read_per_mtok: 0.075
         source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: google/gemini-3.7-flash-batch
