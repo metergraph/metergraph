@@ -1,4 +1,4 @@
-version: '2026-12-28'
+version: '2027-01-02'
 # Training use of customer inputs and outputs under each serving provider's
 # default terms. A pair left out resolves to unknown. A gateway or cloud host
 # follows its own terms, never the model publisher's. No policy verifies an
@@ -1299,6 +1299,50 @@ models:
     pricing_channel: vercel-ai-gateway
     execution_profiles:
     - default
+- canonical_id: anthropic/claude-opus-5.6
+  display_name: Claude Opus 5.6
+  publisher: anthropic
+  routes:
+  - key: default:anthropic/claude-opus-5.6
+    id: anthropic/claude-opus-5.6
+    provider: vercel
+    model_id: anthropic/claude-opus-5.6
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
+- canonical_id: anthropic/claude-sonnet-5.6
+  display_name: Claude Sonnet 5.6
+  publisher: anthropic
+  routes:
+  - key: default:anthropic/claude-sonnet-5.6
+    id: anthropic/claude-sonnet-5.6
+    provider: vercel
+    model_id: anthropic/claude-sonnet-5.6
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
+- canonical_id: google/gemini-helium
+  display_name: Gemini Helium
+  publisher: google
+  routes:
+  - key: default:google/gemini-helium
+    id: google/gemini-helium
+    provider: vercel
+    model_id: google/gemini-helium
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
+- canonical_id: moonshotai/kimi-k3.2-flash
+  display_name: Kimi K3.2 Flash
+  publisher: moonshotai
+  routes:
+  - key: default:moonshotai/kimi-k3.2-flash
+    id: moonshotai/kimi-k3.2-flash
+    provider: vercel
+    model_id: moonshotai/kimi-k3.2-flash
+    pricing_channel: vercel-ai-gateway
+    execution_profiles:
+    - default
 execution_profiles:
 - id: default
   routes:
@@ -1401,6 +1445,10 @@ execution_profiles:
   - default:deepseek/deepseek-v4.1-flash-1214
   - default:thinkingmachines/inkling-2-mini
   - default:nvidia/nemotron-3.5-lightning
+  - default:anthropic/claude-opus-5.6
+  - default:anthropic/claude-sonnet-5.6
+  - default:google/gemini-helium
+  - default:moonshotai/kimi-k3.2-flash
 
 - id: bedrock
   routes:
@@ -1496,6 +1544,10 @@ offer_groups:
   - default:deepseek/deepseek-v4.1-flash-1214
   - default:thinkingmachines/inkling-2-mini
   - default:nvidia/nemotron-3.5-lightning
+  - default:anthropic/claude-opus-5.6
+  - default:anthropic/claude-sonnet-5.6
+  - default:google/gemini-helium
+  - default:moonshotai/kimi-k3.2-flash
 
 - id: fireworks
   credential: FIREWORKS_API_KEY

@@ -234,7 +234,7 @@ def test_registry_document_shape_is_required(mutation):
 
 def test_bundled_registry_preserves_current_execution_and_product_fields():
     registry = load_model_registry()
-    assert registry.version == "2026-12-28"
+    assert registry.version == "2027-01-02"
     existing_gateway_ids = [
         "anthropic/claude-sonnet-5",
         "anthropic/claude-opus-5",
@@ -292,6 +292,12 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
     ]
     assert [route.id for route in registry.candidates("gateway")][:len(existing_gateway_ids)] == existing_gateway_ids
     gateway_ids = {route.id for route in registry.candidates("gateway")}
+    assert {
+        "anthropic/claude-opus-5.6",
+        "anthropic/claude-sonnet-5.6",
+        "google/gemini-helium",
+        "moonshotai/kimi-k3.2-flash",
+    } <= gateway_ids
     assert "liquid/lfm2.5-24b-a2b" not in gateway_ids
     assert "reflection/beam" not in gateway_ids
     assert "reflection/beam-free" not in gateway_ids
@@ -335,7 +341,7 @@ def test_bundled_registry_preserves_current_execution_and_product_fields():
         "deepseek/deepseek-v3.2",
         "deepseek/deepseek-v3.1",
     ]
-    assert len(registry.routes_for_execution_profile("default")) == 98
+    assert len(registry.routes_for_execution_profile("default")) == 102
     deepinfra = registry.candidates("deepinfra-direct")
     assert [(route.model_id, route.pricing_channel) for route in deepinfra] == [
         ("Qwen/Qwen3.5-4B", "deepinfra-api")
