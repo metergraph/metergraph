@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2026-12-29.2"
+version: "2027-01-01"
 currency: USD
-pricing_verified_at: "2026-12-29"
+pricing_verified_at: "2027-01-01"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -4249,10 +4249,19 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-08-25"
+        effective_to: "2027-01-01"
         input_per_mtok: 0.75
         output_per_mtok: 3.75
         cache_read_per_mtok: 0.075
         source_url: https://ai-gateway.vercel.sh/v1/models
+      # First observed gateway rate, not the date it changed.
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-01"
+        input_per_mtok: 1.50
+        output_per_mtok: 7.50
+        cache_read_per_mtok: 0.15
+        source_url: https://vercel.com/ai-gateway/models/gemini-3.7-flash
 
       # The pricing page stopped listing this name when Google deprecated it on
       # 2026-10-08 and began routing it to gemini-3.8-flash, whose rates these
@@ -4340,16 +4349,22 @@ models:
             output_per_mtok: 13.5
             cache_read_per_mtok: 0.27
         source_url: https://cloud.google.com/vertex-ai/generative-ai/pricing
-      # The gateway publishes no end date for this rate. Google's direct rate
-      # doubles on 2027-01-01; if the gateway follows, this row needs an
-      # `effective_to` and a successor then.
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-09-02"
+        effective_to: "2027-01-01"
         input_per_mtok: 0.75
         output_per_mtok: 3.75
         cache_read_per_mtok: 0.075
         source_url: https://ai-gateway.vercel.sh/v1/models
+      # First observed gateway rate, not the date it changed.
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-01"
+        input_per_mtok: 1.50
+        output_per_mtok: 7.50
+        cache_read_per_mtok: 0.15
+        source_url: https://vercel.com/ai-gateway/models/gemini-3.8-flash
       - channel: google-api
         region: global
         effective_from: "2026-09-02"
@@ -8976,9 +8991,17 @@ models:
       - channel: vercel-ai-gateway
         region: global
         effective_from: "2026-10-20"
+        effective_to: "2027-01-01"
         input_per_mtok: 0.375
         output_per_mtok: 1.875
         cache_read_per_mtok: 0.0375
+        source_url: https://ai-gateway.vercel.sh/v1/models
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-01"
+        input_per_mtok: 0.75
+        output_per_mtok: 3.75
+        cache_read_per_mtok: 0.075
         source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: google/gemini-3.7-flash-batch
