@@ -6,9 +6,9 @@
 #
 # Community updates welcome: add an alias or price entry with its provider
 # source_url and open a PR. CI validates structure and date overlaps.
-version: "2027-01-01"
+version: "2027-01-02"
 currency: USD
-pricing_verified_at: "2027-01-01"
+pricing_verified_at: "2027-01-02"
 models:
   - canonical_id: microsoft/mai-thinking-1
     publisher: microsoft
@@ -4899,6 +4899,10 @@ models:
       - {provider: moonshotai, alias: kimi-k3.2-flash, channel: moonshot-api}
       - {provider: unknown, alias: kimi-k3.2-flash, channel: moonshot-api}
       - {provider: litellm, alias: kimi-k3.2-flash, channel: moonshot-api}
+      - provider: moonshotai
+        alias: moonshotai/kimi-k3.2-flash
+        channel: vercel-ai-gateway
+        rules: {input_includes_cache_read: true}
     prices:
       # First verified API rate, not its launch date.
       - channel: moonshot-api
@@ -4911,6 +4915,13 @@ models:
         cache_write_1h_per_mtok: 0.60
         rules: {input_includes_cache_read: true, input_includes_cache_write: true}
         source_url: https://www.kimi.com/blog/kimi-k3-2-flash
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-02"
+        input_per_mtok: 0.30
+        output_per_mtok: 1.20
+        cache_read_per_mtok: 0.006
+        source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: moonshotai/kimi-k3
     publisher: moonshotai
@@ -15604,6 +15615,10 @@ models:
       - {provider: litellm, alias: models/gemini-helium, channel: google-api}
       - {provider: unknown, alias: gemini-helium, channel: google-api}
       - {provider: unknown, alias: models/gemini-helium, channel: google-api}
+      - provider: google
+        alias: google/gemini-helium
+        channel: vercel-ai-gateway
+        rules: {input_includes_cache_read: true}
     prices:
       - channel: google-api
         region: global
@@ -15615,6 +15630,13 @@ models:
         batch_output_per_mtok: 3.75
         batch_cache_read_per_mtok: 0.0375
         source_url: https://aistudio.google.com/docs/pricing
+      - channel: vercel-ai-gateway
+        region: global
+        effective_from: "2027-01-02"
+        input_per_mtok: 1.50
+        output_per_mtok: 7.50
+        cache_read_per_mtok: 0.075
+        source_url: https://ai-gateway.vercel.sh/v1/models
 
   - canonical_id: google/gemini-omni-1.2-flash
     publisher: google
